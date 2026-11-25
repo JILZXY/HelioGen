@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 16px;
+  }
+
+  body {
+    @apply bg-slate-100 text-slate-900 leading-relaxed;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply text-base text-slate-900 bg-white border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-600 focus:border-sky-600;
+  }
+}

@@ -10,7 +10,8 @@ from typing import Any, Callable
 
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 
@@ -36,6 +37,8 @@ from heliogen.datos.escenarios import DIR_ESCENARIOS_POR_DEFECTO
 from heliogen.evaluacion import construir_terreno
 
 from .gestor_ejecuciones import GestorEjecuciones
+
+DIR_FRONTEND_POR_DEFECTO = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 
 
 def _verificar_internet_por_defecto(timeout: float = 1.5) -> bool:
@@ -97,6 +100,7 @@ def crear_app(
     directorio_escenarios: str | Path = DIR_ESCENARIOS_POR_DEFECTO,
     verificar_conexion: Callable[[], bool] | None = None,
     descargador_serie: Callable[..., dict[str, Any]] | None = None,
+    directorio_frontend: str | Path | None = DIR_FRONTEND_POR_DEFECTO,
 ) -> FastAPI:
     """Crea y configura la aplicación FastAPI local con las rutas de HelioGen."""
     ruta_cat = Path(ruta_catalogo)
@@ -414,5 +418,27 @@ def crear_app(
             requerir_serie=False,
         )
         return gestor.listar_ejecuciones(escenario_id)
+
+    # --- Interfaz web compilada (frontend/dist) ---
+    if directorio_frontend is not None:
+        dir_front = Path(directorio_frontend)
+        index_html = dir_front / "index.html"
+        if index_html.is_file():
+            assets_dir = dir_front / "assets"
+            if assets_dir.is_dir():
+                app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+            @app.get("/", include_in_schema=False)
+            def servir_inicio() -> FileResponse:
+                return FileResponse(index_html)
+
+            @app.get("/{ruta_spa:path}", include_in_schema=False)
+            def servir_spa(ruta_spa: str) -> FileResponse:
+                if ruta_spa == "api" or ruta_spa.startswith("api/"):
+                    raise HTTPException(status_code=404, detail="Ruta de API no encontrada.")
+                candidato = (dir_front / ruta_spa).resolve()
+                if candidato.is_file() and dir_front.resolve() in candidato.parents:
+                    return FileResponse(candidato)
+                return FileResponse(index_html)
 
     return app

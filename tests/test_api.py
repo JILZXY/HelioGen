@@ -243,6 +243,27 @@ class TestApiHelioGen(unittest.TestCase):
         self.assertIn("proporcion_factibles_final", datos_exec["metricas"])
         self.assertIn("tiempo_total_s", datos_exec["metricas"])
 
+    def test_sirve_frontend_estatico_cuando_existe_dist(self) -> None:
+        dist_dir = self.dir_tmp / "dist"
+        (dist_dir / "assets").mkdir(parents=True)
+        (dist_dir / "index.html").write_text("<html><body><h1>HelioGen UI</h1></body></html>", encoding="utf-8")
+
+        app_con_front = crear_app(
+            ruta_catalogo=self.ruta_catalogo,
+            ruta_base_conocimiento=self.ruta_base,
+            directorio_escenarios=self.dir_escenarios,
+            verificar_conexion=lambda: False,
+            directorio_frontend=dist_dir,
+        )
+        cliente = _ClienteASGI(app_con_front)
+
+        r_home = cliente.get("/")
+        self.assertEqual(r_home.status_code, 200)
+        self.assertIn("HelioGen UI", r_home.text)
+
+        r_api_404 = cliente.get("/api/inexistente")
+        self.assertEqual(r_api_404.status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()
