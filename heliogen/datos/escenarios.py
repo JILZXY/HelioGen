@@ -117,6 +117,7 @@ def cargar_escenario(
     directorio_escenarios: str | Path = DIR_ESCENARIOS_POR_DEFECTO,
     ruta_catalogo: str | Path = RUTA_CATALOGO_POR_DEFECTO,
     requerir_serie: bool = False,
+    adjuntar_serie: bool = True,
 ) -> dict[str, Any]:
     """Carga un escenario por su ID (y su serie_meteorologica.json si existe) validando su integridad."""
     carpeta = _ruta_carpeta_escenario(escenario_id, directorio_escenarios)
@@ -126,7 +127,7 @@ def cargar_escenario(
 
     datos = json.loads(ruta_archivo.read_text(encoding="utf-8"))
     ruta_serie = carpeta / "serie_meteorologica.json"
-    if datos.get("serie_meteorologica") is None and ruta_serie.is_file():
+    if adjuntar_serie and datos.get("serie_meteorologica") is None and ruta_serie.is_file():
         datos["serie_meteorologica"] = json.loads(ruta_serie.read_text(encoding="utf-8"))
 
     return validar_escenario(datos, ruta_catalogo=ruta_catalogo, requerir_serie=requerir_serie)

@@ -1,0 +1,418 @@
+"""Definición de endpoints FastAPI locales para HelioGen (Fase 4)."""
+
+from __future__ import annotations
+
+import copy
+import json
+import socket
+from pathlib import Path
+from typing import Any, Callable
+
+from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from shapely.geometry import MultiPolygon, Polygon
+from shapely.geometry.base import BaseGeometry
+
+from heliogen.datos import (
+    ErrorConexionNasaPower,
+    ErrorIntegridadDatos,
+    agregar_modelo_catalogo,
+    cargar_escenario,
+    crear_escenario,
+    descargar_serie_nasa_power,
+    eliminar_escenario,
+    eliminar_modelo_catalogo,
+    listar_escenarios,
+    listar_modelos_catalogo,
+    modificar_escenario,
+    modificar_modelo_catalogo,
+)
+from heliogen.datos.catalogo import (
+    RUTA_BASE_CONOCIMIENTO_POR_DEFECTO,
+    RUTA_CATALOGO_POR_DEFECTO,
+)
+from heliogen.datos.escenarios import DIR_ESCENARIOS_POR_DEFECTO
+from heliogen.evaluacion import construir_terreno
+
+from .gestor_ejecuciones import GestorEjecuciones
+
+
+def _verificar_internet_por_defecto(timeout: float = 1.5) -> bool:
+    """Comprueba conectividad básica hacia el host de NASA POWER sin lanzar excepciones."""
+    try:
+        with socket.create_connection(("power.larc.nasa.gov", 443), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _obtener_version_datos(ruta_base: Path, ruta_cat: Path) -> str:
+    for ruta in (ruta_base, ruta_cat):
+        if ruta.is_file():
+            try:
+                datos = json.loads(ruta.read_text(encoding="utf-8"))
+                if isinstance(datos, dict) and datos.get("documento"):
+                    return str(datos["documento"])
+            except json.JSONDecodeError:
+                pass
+    return "HelioGen v2"
+
+
+def _obtener_fecha_ultima_descarga(dir_escenarios: Path) -> str | None:
+    if not dir_escenarios.exists():
+        return None
+    fechas: list[str] = []
+    for carpeta in dir_escenarios.iterdir():
+        if not carpeta.is_dir():
+            continue
+        for nombre in ("serie_meteorologica.json", "escenario.json"):
+            archivo = carpeta / nombre
+            if not archivo.is_file():
+                continue
+            try:
+                datos = json.loads(archivo.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                continue
+            serie = datos if nombre == "serie_meteorologica.json" else datos.get("serie_meteorologica")
+            if isinstance(serie, dict) and serie.get("fecha_descarga"):
+                fechas.append(str(serie["fecha_descarga"]))
+    return max(fechas) if fechas else None
+
+
+def _geometria_a_poligonos_xy(geom: BaseGeometry) -> list[list[list[float]]]:
+    """Convierte Polygon o MultiPolygon de Shapely a listas de anillos exteriores [[x, y], ...]."""
+    if geom is None or geom.is_empty:
+        return []
+    if isinstance(geom, Polygon):
+        return [[[float(x), float(y)] for x, y in geom.exterior.coords]]
+    if isinstance(geom, MultiPolygon):
+        return [[[float(x), float(y)] for x, y in poly.exterior.coords] for poly in geom.geoms if not poly.is_empty]
+    return []
+
+
+def crear_app(
+    ruta_catalogo: str | Path = RUTA_CATALOGO_POR_DEFECTO,
+    ruta_base_conocimiento: str | Path = RUTA_BASE_CONOCIMIENTO_POR_DEFECTO,
+    directorio_escenarios: str | Path = DIR_ESCENARIOS_POR_DEFECTO,
+    verificar_conexion: Callable[[], bool] | None = None,
+    descargador_serie: Callable[..., dict[str, Any]] | None = None,
+) -> FastAPI:
+    """Crea y configura la aplicación FastAPI local con las rutas de HelioGen."""
+    ruta_cat = Path(ruta_catalogo)
+    ruta_base = Path(ruta_base_conocimiento)
+    dir_esc = Path(directorio_escenarios)
+    check_net = verificar_conexion or _verificar_internet_por_defecto
+    fn_descarga = descargador_serie or descargar_serie_nasa_power
+    gestor = GestorEjecuciones(dir_esc, ruta_base_conocimiento=ruta_base)
+
+    app = FastAPI(
+        title="HelioGen API",
+        description="API local para gestión de catálogo, escenarios, series meteorológicas y optimización NSGA-II.",
+        version="0.1.0",
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:8000", "http://127.0.0.1:8000", "http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(ErrorIntegridadDatos)
+    async def _manejar_error_integridad(_request: Any, exc: ErrorIntegridadDatos) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+    @app.exception_handler(ErrorConexionNasaPower)
+    async def _manejar_error_conexion(_request: Any, exc: ErrorConexionNasaPower) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+    @app.exception_handler(FileNotFoundError)
+    async def _manejar_no_encontrado(_request: Any, exc: FileNotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(KeyError)
+    async def _manejar_clave_no_encontrada(_request: Any, exc: KeyError) -> JSONResponse:
+        mensaje = exc.args[0] if exc.args else str(exc)
+        return JSONResponse(status_code=404, content={"detail": str(mensaje)})
+
+    @app.exception_handler(FileExistsError)
+    async def _manejar_duplicado(_request: Any, exc: FileExistsError) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @app.exception_handler(ValueError)
+    async def _manejar_valor_invalido(_request: Any, exc: ValueError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+    @app.get("/api/estado")
+    def obtener_estado() -> dict[str, Any]:
+        return {
+            "en_linea": bool(check_net()),
+            "version_datos": _obtener_version_datos(ruta_base, ruta_cat),
+            "fecha_ultima_descarga": _obtener_fecha_ultima_descarga(dir_esc),
+        }
+
+    # --- Catálogo ---
+    @app.get("/api/catalogo")
+    def api_listar_catalogo() -> list[dict[str, Any]]:
+        return listar_modelos_catalogo(ruta_cat)
+
+    @app.post("/api/catalogo", status_code=201)
+    def api_agregar_modelo(
+        payload: dict[str, Any] = Body(...),
+        calcular_precio_referencia: bool = Query(default=False),
+    ) -> dict[str, Any]:
+        modelo = copy.deepcopy(payload)
+        calc_flag = bool(modelo.pop("calcular_precio_referencia", calcular_precio_referencia))
+        return agregar_modelo_catalogo(
+            modelo,
+            ruta_catalogo=ruta_cat,
+            calcular_precio_referencia=calc_flag,
+        )
+
+    @app.put("/api/catalogo/{modelo_id}")
+    def api_modificar_modelo(
+        modelo_id: str,
+        payload: dict[str, Any] = Body(...),
+        calcular_precio_referencia: bool = Query(default=False),
+    ) -> dict[str, Any]:
+        cambios = copy.deepcopy(payload)
+        calc_flag = bool(cambios.pop("calcular_precio_referencia", calcular_precio_referencia))
+        return modificar_modelo_catalogo(
+            modelo_id,
+            cambios,
+            ruta_catalogo=ruta_cat,
+            calcular_precio_referencia=calc_flag,
+        )
+
+    @app.delete("/api/catalogo/{modelo_id}")
+    def api_eliminar_modelo(modelo_id: str) -> dict[str, Any]:
+        eliminar_modelo_catalogo(modelo_id, ruta_catalogo=ruta_cat)
+        return {"eliminado": True, "id": modelo_id}
+
+    # --- Escenarios ---
+    @app.get("/api/escenarios")
+    def api_listar_escenarios() -> list[dict[str, Any]]:
+        escenarios = listar_escenarios(dir_esc)
+        resultado: list[dict[str, Any]] = []
+        for esc in escenarios:
+            esc_id = esc["escenario"]["id"]
+            ruta_serie = dir_esc / esc_id / "serie_meteorologica.json"
+            tiene_serie = esc.get("serie_meteorologica") is not None or ruta_serie.is_file()
+            fecha_descarga = None
+            if isinstance(esc.get("serie_meteorologica"), dict):
+                fecha_descarga = esc["serie_meteorologica"].get("fecha_descarga")
+            elif ruta_serie.is_file():
+                try:
+                    serie_json = json.loads(ruta_serie.read_text(encoding="utf-8"))
+                    fecha_descarga = serie_json.get("fecha_descarga")
+                except json.JSONDecodeError:
+                    pass
+            resumen = copy.deepcopy(esc)
+            resumen["tiene_serie"] = bool(tiene_serie)
+            resumen["fecha_descarga_serie"] = fecha_descarga
+            resultado.append(resumen)
+        return resultado
+
+    @app.post("/api/escenarios", status_code=201)
+    def api_crear_escenario(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        return crear_escenario(
+            payload,
+            directorio_escenarios=dir_esc,
+            ruta_catalogo=ruta_cat,
+        )
+
+    @app.get("/api/escenarios/{escenario_id}")
+    def api_obtener_escenario(escenario_id: str) -> dict[str, Any]:
+        return cargar_escenario(
+            escenario_id,
+            directorio_escenarios=dir_esc,
+            ruta_catalogo=ruta_cat,
+            requerir_serie=False,
+        )
+
+    @app.put("/api/escenarios/{escenario_id}")
+    def api_modificar_escenario(
+        escenario_id: str,
+        payload: dict[str, Any] = Body(...),
+    ) -> dict[str, Any]:
+        return modificar_escenario(
+            escenario_id,
+            payload,
+            directorio_escenarios=dir_esc,
+            ruta_catalogo=ruta_cat,
+        )
+
+    @app.delete("/api/escenarios/{escenario_id}")
+    def api_eliminar_escenario(escenario_id: str) -> dict[str, Any]:
+        eliminar_escenario(escenario_id, directorio_escenarios=dir_esc)
+        return {"eliminado": True, "id": escenario_id}
+
+    # --- Serie meteorológica NASA POWER ---
+    @app.post("/api/escenarios/{escenario_id}/serie")
+    def api_descargar_serie(
+        escenario_id: str,
+        payload: dict[str, Any] | None = Body(default=None),
+    ) -> dict[str, Any]:
+        esc = cargar_escenario(
+            escenario_id,
+            directorio_escenarios=dir_esc,
+            ruta_catalogo=ruta_cat,
+            requerir_serie=False,
+            adjuntar_serie=False,
+        )
+        anio = (payload or {}).get("anio") if payload else None
+        if anio is None:
+            anio = (esc.get("escenario") or {}).get("anio")
+        if anio is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Debe especificarse el año ('anio') en el cuerpo o en el escenario para descargar la serie.",
+            )
+
+        serie = fn_descarga(
+            esc["sitio"],
+            int(anio),
+            escenario_id=escenario_id,
+            directorio_escenarios=dir_esc,
+        )
+        return {
+            "escenario_id": escenario_id,
+            "anio": int(anio),
+            "fuente": serie.get("fuente"),
+            "fecha_descarga": serie.get("fecha_descarga"),
+            "total_horas": len(serie.get("horas") or []),
+            "serie_meteorologica": serie,
+        }
+
+    # --- Mapa en coordenadas locales ---
+    @app.get("/api/escenarios/{escenario_id}/mapa")
+    def api_mapa_escenario(
+        escenario_id: str,
+        incluir_celdas: bool = Query(default=False),
+    ) -> dict[str, Any]:
+        esc = cargar_escenario(
+            escenario_id,
+            directorio_escenarios=dir_esc,
+            ruta_catalogo=ruta_cat,
+            requerir_serie=False,
+        )
+        terreno = construir_terreno(esc)
+
+        respuesta: dict[str, Any] = {
+            "escenario_id": escenario_id,
+            "sitio": {
+                "id": esc["sitio"].get("id"),
+                "nombre": esc["sitio"].get("nombre"),
+                "latitud": esc["sitio"].get("latitud"),
+                "longitud": esc["sitio"].get("longitud"),
+                "lat0": terreno.lat0,
+                "lon0": terreno.lon0,
+            },
+            "celda_m": terreno.celda_m,
+            "n_columnas": terreno.n_columnas,
+            "n_filas": terreno.n_filas,
+            "limites_m": {
+                "x0": terreno.x0,
+                "y0": terreno.y0,
+                "xmax": terreno.xmax,
+                "ymax": terreno.ymax,
+            },
+            "area_permitida_m2": terreno.area_permitida_m2,
+            "N_max": terreno.n_max,
+            "predio": _geometria_a_poligonos_xy(terreno.predio),
+            "zonas": [
+                {
+                    "id": z.id,
+                    "clase": z.clase,
+                    "tarifa_preparacion_MXN_m2": z.tarifa_preparacion_MXN_m2,
+                    "poligonos_xy": _geometria_a_poligonos_xy(z.poligono),
+                }
+                for z in terreno.zonas
+            ],
+            "obstaculos": [
+                {
+                    "id": o.id,
+                    "tipo": o.tipo,
+                    "altura_m": o.altura_m,
+                    "protegido": o.protegido,
+                    "cargo_MXN": o.cargo_MXN,
+                    "poligonos_xy": _geometria_a_poligonos_xy(o.poligono),
+                }
+                for o in terreno.obstaculos
+            ],
+            "total_celdas_candidatas": len(terreno.celdas_candidatas),
+        }
+
+        if incluir_celdas:
+            respuesta["celdas_candidatas"] = [
+                {
+                    "columna": c.columna,
+                    "fila": c.fila,
+                    "x": c.x,
+                    "y": c.y,
+                    "clase": c.clase,
+                }
+                for c in sorted(terreno.celdas_candidatas.values(), key=lambda item: (item.columna, item.fila))
+            ]
+
+        return respuesta
+
+    # --- Ejecuciones de NSGA-II ---
+    @app.post("/api/escenarios/{escenario_id}/ejecutar", status_code=202)
+    def api_ejecutar_escenario(
+        escenario_id: str,
+        payload: dict[str, Any] | None = Body(default=None),
+    ) -> dict[str, Any]:
+        esc = cargar_escenario(
+            escenario_id,
+            directorio_escenarios=dir_esc,
+            ruta_catalogo=ruta_cat,
+            requerir_serie=True,
+        )
+        if "catalogo" not in esc:
+            esc["catalogo"] = listar_modelos_catalogo(ruta_cat)
+
+        cuerpo = payload or {}
+        parametros = cuerpo.get("parametros")
+        semilla = cuerpo.get("semilla", 42)
+        modo = str(cuerpo.get("modo", "n_variable"))
+        sincrono = bool(cuerpo.get("sincrono", False))
+
+        ejecucion = gestor.lanzar_ejecucion(
+            escenario=esc,
+            escenario_id=escenario_id,
+            parametros=parametros,
+            semilla=semilla,
+            modo=modo,
+            sincrono=sincrono,
+        )
+        return {
+            "id": ejecucion["id"],
+            "escenario_id": ejecucion["escenario_id"],
+            "estado": ejecucion["estado"],
+            "modo": ejecucion["modo"],
+        }
+
+    @app.get("/api/ejecuciones/{ejecucion_id}")
+    def api_obtener_ejecucion(ejecucion_id: str) -> dict[str, Any]:
+        ejecucion = gestor.obtener_ejecucion(ejecucion_id)
+        if ejecucion is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No se encontró la ejecución '{ejecucion_id}'.",
+            )
+        return ejecucion
+
+    @app.get("/api/escenarios/{escenario_id}/ejecuciones")
+    def api_listar_ejecuciones_escenario(escenario_id: str) -> list[dict[str, Any]]:
+        cargar_escenario(
+            escenario_id,
+            directorio_escenarios=dir_esc,
+            ruta_catalogo=ruta_cat,
+            requerir_serie=False,
+        )
+        return gestor.listar_ejecuciones(escenario_id)
+
+    return app

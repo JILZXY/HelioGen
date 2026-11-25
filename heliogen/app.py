@@ -5,13 +5,10 @@ from __future__ import annotations
 import webbrowser
 
 import uvicorn
-from fastapi import FastAPI
 
-app = FastAPI(
-    title="HelioGen",
-    description="Optimización multiobjetivo de arreglos solares fotovoltaicos para clínicas rurales.",
-    version="0.1.0",
-)
+from heliogen.api import crear_app
+
+app = crear_app()
 
 
 def iniciar_servidor(host: str = "127.0.0.1", port: int = 8000, abrir_navegador: bool = True) -> None:
