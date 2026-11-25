@@ -68,6 +68,11 @@ class TestApiHelioGen(unittest.TestCase):
 
         self.en_linea = False
         self.simular_sin_internet = True
+        self.png_simulado = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc```\x00\x00"
+            b"\x00\x04\x00\x01\xf6\x178U\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
 
         def _descargador(
             sitio: dict,
@@ -88,12 +93,23 @@ class TestApiHelioGen(unittest.TestCase):
                 ruta_serie.write_text(json.dumps(serie, indent=2), encoding="utf-8")
             return serie
 
+        def _descargador_mapa(esc: dict, escenario_id: str, directorio_escenarios: Path = self.dir_escenarios):
+            from heliogen.datos import guardar_mapa_zona
+
+            return guardar_mapa_zona(
+                esc,
+                escenario_id=escenario_id,
+                directorio_escenarios=directorio_escenarios,
+                http_get_bytes=lambda _url, _timeout: self.png_simulado,
+            )
+
         self.app = crear_app(
             ruta_catalogo=self.ruta_catalogo,
             ruta_base_conocimiento=self.ruta_base,
             directorio_escenarios=self.dir_escenarios,
             verificar_conexion=lambda: self.en_linea,
             descargador_serie=_descargador,
+            descargador_mapa=_descargador_mapa,
         )
         self.client = _ClienteASGI(self.app)
 
@@ -191,6 +207,7 @@ class TestApiHelioGen(unittest.TestCase):
         self.assertEqual(json.loads(ruta_serie.read_text(encoding="utf-8")), serie_previa)
 
         self.simular_sin_internet = False
+        self.en_linea = True
         resp_ok = self.client.post("/api/escenarios/esc-mapa-serie/serie", json={"anio": 2025})
         self.assertEqual(resp_ok.status_code, 200)
         self.assertEqual(resp_ok.json()["total_horas"], 8760)
@@ -271,6 +288,79 @@ class TestApiHelioGen(unittest.TestCase):
 
         r_api_404 = cliente.get("/api/inexistente")
         self.assertEqual(r_api_404.status_code, 404)
+
+    def test_guardar_mapa_online_y_usar_teselas_offline_por_escenario(self) -> None:
+        esc1 = _escenario_api_prueba("esc-zona-1", tamano_terreno_m=6.0)
+        esc2 = _escenario_api_prueba("esc-zona-2", tamano_terreno_m=6.0)
+        self.assertEqual(self.client.post("/api/escenarios", json=esc1).status_code, 201)
+        self.assertEqual(self.client.post("/api/escenarios", json=esc2).status_code, 201)
+
+        # Sin conexión, guardar mapa se rechaza con 503
+        self.en_linea = False
+        resp_503 = self.client.post("/api/escenarios/esc-zona-1/mapa/guardar")
+        self.assertEqual(resp_503.status_code, 503)
+        self.assertIn("sin conexión", resp_503.json()["detail"].lower())
+
+        # Con conexión, descarga teselas 17, 18 y 19 y crea mapa.json
+        self.en_linea = True
+        resp_guardar = self.client.post("/api/escenarios/esc-zona-1/mapa/guardar")
+        self.assertEqual(resp_guardar.status_code, 200)
+        datos_mapa_guardado = resp_guardar.json()
+        self.assertEqual(datos_mapa_guardado["zooms"], [17, 18, 19])
+        self.assertGreaterEqual(datos_mapa_guardado["total_teselas"], 3)
+        self.assertTrue((self.dir_escenarios / "esc-zona-1" / "mapa.json").is_file())
+
+        # Al pasar de nuevo a modo sin conexión, esc-zona-1 sirve sus teselas desde disco
+        self.en_linea = False
+        resp_mapa1 = self.client.get("/api/escenarios/esc-zona-1/mapa")
+        self.assertEqual(resp_mapa1.status_code, 200)
+        mg1 = resp_mapa1.json()["mapa_guardado"]
+        self.assertTrue(mg1["disponible"])
+        self.assertIn("OpenStreetMap", mg1["fuente"])
+        tesela_18 = mg1["teselas_por_zoom"]["18"][0]
+        resp_png = self.client.get(tesela_18["url"])
+        self.assertEqual(resp_png.status_code, 200)
+        self.assertEqual(resp_png.headers["content-type"], "image/png")
+        self.assertEqual(resp_png.content, self.png_simulado)
+
+        # Otro escenario NO reutiliza las teselas de esc-zona-1
+        resp_mapa2 = self.client.get("/api/escenarios/esc-zona-2/mapa")
+        self.assertEqual(resp_mapa2.status_code, 200)
+        self.assertFalse(resp_mapa2.json()["mapa_guardado"]["disponible"])
+
+    def test_actualizar_datos_offline_503_y_conserva_fecha_no_actualizados(self) -> None:
+        esc = _escenario_api_prueba("esc-actualizar")
+        self.assertEqual(self.client.post("/api/escenarios", json=esc).status_code, 201)
+
+        # Modificar fecha de un modelo a una fecha anterior para validar preservación
+        self.assertEqual(
+            self.client.put("/api/catalogo/JIN-54HL4R-440", json={"fecha": "2024-01-15"}).status_code,
+            200,
+        )
+
+        # Offline -> 503
+        self.en_linea = False
+        resp_off = self.client.post("/api/escenarios/esc-actualizar/actualizar-datos", json={})
+        self.assertEqual(resp_off.status_code, 503)
+
+        # Online -> actualiza serie y solo la fecha del modelo pedido, conservando JIN-54HL4R-440
+        self.en_linea = True
+        self.simular_sin_internet = False
+        resp_on = self.client.post(
+            "/api/escenarios/esc-actualizar/actualizar-datos",
+            json={
+                "actualizar_serie": True,
+                "actualizar_catalogo": True,
+                "modelos_catalogo": ["TRI-NEG9RC27-450"],
+                "anio": 2025,
+            },
+        )
+        self.assertEqual(resp_on.status_code, 200)
+        cuerpo = resp_on.json()
+        self.assertEqual(cuerpo["serie_actualizada"]["total_horas"], 8760)
+        self.assertEqual([m["id"] for m in cuerpo["modelos_actualizados"]], ["TRI-NEG9RC27-450"])
+        conservados = {m["id"]: m["fecha"] for m in cuerpo["modelos_conservados"]}
+        self.assertEqual(conservados["JIN-54HL4R-440"], "2024-01-15")
 
 
 if __name__ == "__main__":

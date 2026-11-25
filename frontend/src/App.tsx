@@ -93,9 +93,11 @@ export default function App() {
             escenarios={escenarios}
             escenarioActivoId={escenarioActivoId}
             catalogo={catalogo}
+            enLinea={estado?.en_linea ?? false}
             onSeleccionarEscenario={(id) => setEscenarioActivoId(id || null)}
             onRefrescarEscenarios={refrescarEscenarios}
             onRefrescarEstado={refrescarEstado}
+            onRefrescarCatalogo={refrescarCatalogo}
           />
         )}
 

@@ -109,6 +109,8 @@ export interface Escenario {
   serie_meteorologica?: Record<string, unknown> | null;
   tiene_serie?: boolean;
   fecha_descarga_serie?: string | null;
+  tiene_mapa_guardado?: boolean;
+  fecha_descarga_mapa?: string | null;
 }
 
 export interface MapaZona {
@@ -133,6 +135,26 @@ export interface CeldaMapa {
   x: number;
   y: number;
   clase: string;
+}
+
+export interface TeselaMapaLocal {
+  z: number;
+  x: number;
+  y: number;
+  x_min: number;
+  y_min: number;
+  x_max: number;
+  y_max: number;
+  url: string;
+}
+
+export interface MapaGuardado {
+  disponible: boolean;
+  fuente?: string;
+  fecha_descarga?: string;
+  zooms?: number[];
+  total_teselas?: number;
+  teselas_por_zoom?: Record<string, TeselaMapaLocal[]>;
 }
 
 export interface MapaEscenario {
@@ -161,6 +183,7 @@ export interface MapaEscenario {
   obstaculos: MapaObstaculo[];
   total_celdas_candidatas: number;
   celdas_candidatas?: CeldaMapa[];
+  mapa_guardado?: MapaGuardado;
 }
 
 export interface PanelActivo {

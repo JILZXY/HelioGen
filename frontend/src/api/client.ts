@@ -90,6 +90,41 @@ export const api = {
       `/api/escenarios/${encodeURIComponent(id)}/mapa?incluir_celdas=${incluirCeldas}`
     ),
 
+  guardarMapaZona: (id: string) =>
+    solicitar<{
+      escenario_id: string;
+      fuente: string;
+      fecha_descarga: string;
+      zooms: number[];
+      total_teselas: number;
+    }>(`/api/escenarios/${encodeURIComponent(id)}/mapa/guardar`, {
+      method: "POST",
+    }),
+
+  actualizarDatos: (
+    id: string,
+    opciones: {
+      actualizar_serie?: boolean;
+      actualizar_catalogo?: boolean;
+      modelos_catalogo?: string[];
+      anio?: number | null;
+    }
+  ) =>
+    solicitar<{
+      escenario_id: string;
+      serie_actualizada: {
+        anio: number;
+        fuente: string;
+        fecha_descarga: string;
+        total_horas: number;
+      } | null;
+      modelos_actualizados: { id: string; fuente: string; fecha: string }[];
+      modelos_conservados: { id: string; fuente: string; fecha: string }[];
+    }>(`/api/escenarios/${encodeURIComponent(id)}/actualizar-datos`, {
+      method: "POST",
+      body: JSON.stringify(opciones),
+    }),
+
   lanzarEjecucion: (id: string, opciones?: { modo?: string; semilla?: number }) =>
     solicitar<{ id: string; escenario_id: string; estado: string; modo: string }>(
       `/api/escenarios/${encodeURIComponent(id)}/ejecutar`,

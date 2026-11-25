@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import socket
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -16,25 +17,29 @@ from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 
 from heliogen.datos import (
+    ErrorConexionMapa,
     ErrorConexionNasaPower,
     ErrorIntegridadDatos,
     agregar_modelo_catalogo,
     cargar_escenario,
+    cargar_metadatos_mapa,
     crear_escenario,
     descargar_serie_nasa_power,
     eliminar_escenario,
     eliminar_modelo_catalogo,
+    guardar_mapa_zona,
     listar_escenarios,
     listar_modelos_catalogo,
     modificar_escenario,
     modificar_modelo_catalogo,
+    ruta_tesela_local,
 )
 from heliogen.datos.catalogo import (
     RUTA_BASE_CONOCIMIENTO_POR_DEFECTO,
     RUTA_CATALOGO_POR_DEFECTO,
 )
 from heliogen.datos.escenarios import DIR_ESCENARIOS_POR_DEFECTO
-from heliogen.evaluacion import construir_terreno
+from heliogen.evaluacion import construir_terreno, latlon_a_local
 from heliogen.evolutivo import cargar_parametros_nsga2
 
 from .gestor_ejecuciones import GestorEjecuciones
@@ -101,6 +106,7 @@ def crear_app(
     directorio_escenarios: str | Path = DIR_ESCENARIOS_POR_DEFECTO,
     verificar_conexion: Callable[[], bool] | None = None,
     descargador_serie: Callable[..., dict[str, Any]] | None = None,
+    descargador_mapa: Callable[..., dict[str, Any]] | None = None,
     directorio_frontend: str | Path | None = DIR_FRONTEND_POR_DEFECTO,
 ) -> FastAPI:
     """Crea y configura la aplicación FastAPI local con las rutas de HelioGen."""
@@ -109,6 +115,7 @@ def crear_app(
     dir_esc = Path(directorio_escenarios)
     check_net = verificar_conexion or _verificar_internet_por_defecto
     fn_descarga = descargador_serie or descargar_serie_nasa_power
+    fn_descarga_mapa = descargador_mapa or guardar_mapa_zona
     gestor = GestorEjecuciones(dir_esc, ruta_base_conocimiento=ruta_base)
 
     app = FastAPI(
@@ -131,6 +138,10 @@ def crear_app(
 
     @app.exception_handler(ErrorConexionNasaPower)
     async def _manejar_error_conexion(_request: Any, exc: ErrorConexionNasaPower) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+    @app.exception_handler(ErrorConexionMapa)
+    async def _manejar_error_conexion_mapa(_request: Any, exc: ErrorConexionMapa) -> JSONResponse:
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     @app.exception_handler(FileNotFoundError)
@@ -219,6 +230,9 @@ def crear_app(
             resumen = copy.deepcopy(esc)
             resumen["tiene_serie"] = bool(tiene_serie)
             resumen["fecha_descarga_serie"] = fecha_descarga
+            meta_mapa = cargar_metadatos_mapa(esc_id, directorio_escenarios=dir_esc)
+            resumen["tiene_mapa_guardado"] = meta_mapa is not None
+            resumen["fecha_descarga_mapa"] = meta_mapa.get("fecha_descarga") if meta_mapa else None
             resultado.append(resumen)
         return resultado
 
@@ -269,6 +283,11 @@ def crear_app(
             requerir_serie=False,
             adjuntar_serie=False,
         )
+        if not check_net():
+            raise ErrorConexionNasaPower(
+                "Sin conexión a internet: se necesita red para consultar NASA POWER. "
+                "Se conservan los datos y series guardadas previamente en disco."
+            )
         anio = (payload or {}).get("anio") if payload else None
         if anio is None:
             anio = (esc.get("escenario") or {}).get("anio")
@@ -352,6 +371,37 @@ def crear_app(
             "total_celdas_candidatas": len(terreno.celdas_candidatas),
         }
 
+        meta_mapa = cargar_metadatos_mapa(escenario_id, directorio_escenarios=dir_esc)
+        if meta_mapa is not None:
+            teselas_por_zoom: dict[str, list[dict[str, Any]]] = {}
+            for t in meta_mapa.get("teselas") or []:
+                z_str = str(t["z"])
+                t_sur, t_oeste, t_norte, t_este = t["bounds_latlon"]
+                x_min_m, y_min_m = latlon_a_local(t_sur, t_oeste, terreno.lat0, terreno.lon0)
+                x_max_m, y_max_m = latlon_a_local(t_norte, t_este, terreno.lat0, terreno.lon0)
+                teselas_por_zoom.setdefault(z_str, []).append(
+                    {
+                        "z": int(t["z"]),
+                        "x": int(t["x"]),
+                        "y": int(t["y"]),
+                        "x_min": x_min_m,
+                        "y_min": y_min_m,
+                        "x_max": x_max_m,
+                        "y_max": y_max_m,
+                        "url": f"/api/escenarios/{escenario_id}/mapa/tiles/{t['z']}/{t['x']}/{t['y']}.png",
+                    }
+                )
+            respuesta["mapa_guardado"] = {
+                "disponible": True,
+                "fuente": meta_mapa.get("fuente"),
+                "fecha_descarga": meta_mapa.get("fecha_descarga"),
+                "zooms": meta_mapa.get("zooms", []),
+                "total_teselas": meta_mapa.get("total_teselas", 0),
+                "teselas_por_zoom": teselas_por_zoom,
+            }
+        else:
+            respuesta["mapa_guardado"] = {"disponible": False}
+
         if incluir_celdas:
             respuesta["celdas_candidatas"] = [
                 {
@@ -365,6 +415,114 @@ def crear_app(
             ]
 
         return respuesta
+
+    @app.post("/api/escenarios/{escenario_id}/mapa/guardar")
+    def api_guardar_mapa_zona(escenario_id: str) -> dict[str, Any]:
+        esc = cargar_escenario(
+            escenario_id,
+            directorio_escenarios=dir_esc,
+            ruta_catalogo=ruta_cat,
+            requerir_serie=False,
+            adjuntar_serie=False,
+        )
+        if not check_net():
+            raise ErrorConexionMapa(
+                "Sin conexión a internet: se necesita red para descargar las teselas de OpenStreetMap. "
+                "El mapa se sigue dibujando con los polígonos locales guardados."
+            )
+        return fn_descarga_mapa(
+            esc=esc,
+            escenario_id=escenario_id,
+            directorio_escenarios=dir_esc,
+        )
+
+    @app.get("/api/escenarios/{escenario_id}/mapa/tiles/{z}/{x}/{y}.png")
+    def api_obtener_tesela_mapa(escenario_id: str, z: int, x: int, y: int) -> FileResponse:
+        ruta_png = ruta_tesela_local(
+            escenario_id,
+            z,
+            x,
+            y,
+            directorio_escenarios=dir_esc,
+        )
+        return FileResponse(ruta_png, media_type="image/png")
+
+    @app.post("/api/escenarios/{escenario_id}/actualizar-datos")
+    def api_actualizar_datos(
+        escenario_id: str,
+        payload: dict[str, Any] | None = Body(default=None),
+    ) -> dict[str, Any]:
+        esc = cargar_escenario(
+            escenario_id,
+            directorio_escenarios=dir_esc,
+            ruta_catalogo=ruta_cat,
+            requerir_serie=False,
+            adjuntar_serie=False,
+        )
+        if not check_net():
+            raise ErrorConexionNasaPower(
+                "Sin conexión a internet: no es posible actualizar datos externos. "
+                "Se siguen utilizando la serie y fichas del catálogo guardadas localmente."
+            )
+
+        cuerpo = payload or {}
+        actualizar_serie = bool(cuerpo.get("actualizar_serie", True))
+        actualizar_catalogo = bool(cuerpo.get("actualizar_catalogo", False))
+        modelos_objetivo = cuerpo.get("modelos_catalogo")
+        anio = cuerpo.get("anio") or (esc.get("escenario") or {}).get("anio")
+
+        resumen_serie = None
+        if actualizar_serie:
+            if anio is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Debe especificarse el año ('anio') en el escenario o en la petición para actualizar la serie.",
+                )
+            serie = fn_descarga(
+                esc["sitio"],
+                int(anio),
+                escenario_id=escenario_id,
+                directorio_escenarios=dir_esc,
+            )
+            resumen_serie = {
+                "anio": int(anio),
+                "fuente": serie.get("fuente"),
+                "fecha_descarga": serie.get("fecha_descarga"),
+                "total_horas": len(serie.get("horas") or []),
+            }
+
+        modelos_actualizados: list[dict[str, Any]] = []
+        modelos_conservados: list[dict[str, Any]] = []
+        if actualizar_catalogo:
+            hoy = datetime.now(timezone.utc).date().isoformat()
+            catalogo_actual = listar_modelos_catalogo(ruta_cat)
+            ids_objetivo = (
+                set(modelos_objetivo)
+                if isinstance(modelos_objetivo, list) and len(modelos_objetivo) > 0
+                else {m["id"] for m in catalogo_actual}
+            )
+            for modelo in catalogo_actual:
+                mid = modelo["id"]
+                if mid in ids_objetivo:
+                    actualizado = modificar_modelo_catalogo(
+                        mid,
+                        {"fecha": hoy},
+                        ruta_catalogo=ruta_cat,
+                    )
+                    modelos_actualizados.append(
+                        {"id": mid, "fuente": actualizado["fuente"], "fecha": actualizado["fecha"]}
+                    )
+                else:
+                    modelos_conservados.append(
+                        {"id": mid, "fuente": modelo["fuente"], "fecha": modelo["fecha"]}
+                    )
+
+        return {
+            "escenario_id": escenario_id,
+            "serie_actualizada": resumen_serie,
+            "modelos_actualizados": modelos_actualizados,
+            "modelos_conservados": modelos_conservados,
+        }
 
     # --- Ejecuciones de NSGA-II ---
     @app.post("/api/escenarios/{escenario_id}/ejecutar", status_code=202)

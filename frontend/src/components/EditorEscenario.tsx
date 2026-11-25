@@ -14,9 +14,11 @@ interface EditorEscenarioProps {
   escenarios: Escenario[];
   escenarioActivoId: string | null;
   catalogo: ModeloPanel[];
+  enLinea: boolean;
   onSeleccionarEscenario: (id: string) => void;
   onRefrescarEscenarios: (seleccionarId?: string) => Promise<void>;
   onRefrescarEstado: () => Promise<void>;
+  onRefrescarCatalogo: () => Promise<void>;
 }
 
 function crearPlantillaEscenario(): Escenario {
@@ -93,9 +95,11 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
   escenarios,
   escenarioActivoId,
   catalogo,
+  enLinea,
   onSeleccionarEscenario,
   onRefrescarEscenarios,
   onRefrescarEstado,
+  onRefrescarCatalogo,
 }) => {
   const [esNuevo, setEsNuevo] = useState(false);
   const [borrador, setBorrador] = useState<Escenario>(crearPlantillaEscenario);
@@ -111,6 +115,9 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
   const [mensajeError, setMensajeError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [descargandoSerie, setDescargandoSerie] = useState(false);
+  const [guardandoMapa, setGuardandoMapa] = useState(false);
+  const [actualizandoDatos, setActualizandoDatos] = useState(false);
+  const [incluirCatalogoActualizar, setIncluirCatalogoActualizar] = useState(false);
   const [confirmarEliminarId, setConfirmarEliminarId] = useState<string | null>(null);
 
   const cargarDetalleYMapa = async (id: string) => {
@@ -254,6 +261,59 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
       setMensajeError(err instanceof Error ? err.message : "Error al descargar la serie meteorológica.");
     } finally {
       setDescargandoSerie(false);
+    }
+  };
+
+  const guardarMapaDeZona = async () => {
+    if (!escenarioActivoId) return;
+    setMensajeOk(null);
+    setMensajeError(null);
+    setGuardandoMapa(true);
+    try {
+      const res = await api.guardarMapaZona(escenarioActivoId);
+      setMensajeOk(
+        `Mapa de esta zona guardado en disco (${res.total_teselas} teselas en zooms ${res.zooms.join(", ")}) — fuente: ${res.fuente} (${res.fecha_descarga}).`
+      );
+      await onRefrescarEscenarios(escenarioActivoId);
+      await cargarDetalleYMapa(escenarioActivoId);
+    } catch (err) {
+      setMensajeError(err instanceof Error ? err.message : "No se pudo guardar el mapa de la zona.");
+    } finally {
+      setGuardandoMapa(false);
+    }
+  };
+
+  const actualizarDatosEscenario = async () => {
+    if (!escenarioActivoId) return;
+    setMensajeOk(null);
+    setMensajeError(null);
+    setActualizandoDatos(true);
+    try {
+      const res = await api.actualizarDatos(escenarioActivoId, {
+        actualizar_serie: true,
+        actualizar_catalogo: incluirCatalogoActualizar,
+        anio: borrador.escenario.anio,
+      });
+      const partes: string[] = [];
+      if (res.serie_actualizada) {
+        partes.push(
+          `serie ${res.serie_actualizada.anio} (${res.serie_actualizada.fecha_descarga})`
+        );
+      }
+      if (res.modelos_actualizados.length > 0) {
+        partes.push(`${res.modelos_actualizados.length} fichas del catálogo actualizadas`);
+      }
+      setMensajeOk(`Datos actualizados correctamente: ${partes.join(" y ")}.`);
+      await onRefrescarEscenarios(escenarioActivoId);
+      await onRefrescarEstado();
+      if (incluirCatalogoActualizar) {
+        await onRefrescarCatalogo();
+      }
+      await cargarDetalleYMapa(escenarioActivoId);
+    } catch (err) {
+      setMensajeError(err instanceof Error ? err.message : "Error al actualizar los datos.");
+    } finally {
+      setActualizandoDatos(false);
     }
   };
 
@@ -1091,24 +1151,75 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
             </div>
           </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-white border border-slate-300 rounded-xl p-5 shadow-sm">
-            <button
-              type="submit"
-              disabled={guardando}
-              className="px-6 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-semibold rounded-lg disabled:opacity-60"
-            >
-              {guardando ? "Guardando..." : esNuevo ? "Crear escenario" : "Guardar cambios del escenario"}
-            </button>
+          <div className="bg-white border border-slate-300 rounded-xl p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="submit"
+                disabled={guardando}
+                className="px-6 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-semibold rounded-lg disabled:opacity-60"
+              >
+                {guardando ? "Guardando..." : esNuevo ? "Crear escenario" : "Guardar cambios del escenario"}
+              </button>
+
+              {!esNuevo && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void descargarSerie()}
+                    disabled={!enLinea || descargandoSerie}
+                    className="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {descargandoSerie ? "Descargando serie..." : "Descargar serie de NASA POWER"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void guardarMapaDeZona()}
+                    disabled={!enLinea || guardandoMapa}
+                    className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {guardandoMapa ? "Guardando mapa..." : "Guardar mapa de esta zona"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void actualizarDatosEscenario()}
+                    disabled={!enLinea || actualizandoDatos}
+                    className="px-4 py-2.5 bg-indigo-700 hover:bg-indigo-800 text-white font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {actualizandoDatos ? "Actualizando..." : "Actualizar datos"}
+                  </button>
+                </div>
+              )}
+            </div>
 
             {!esNuevo && (
-              <button
-                type="button"
-                onClick={() => void descargarSerie()}
-                disabled={descargandoSerie}
-                className="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg disabled:opacity-60"
-              >
-                {descargandoSerie ? "Descargando de NASA POWER..." : "Descargar serie de NASA POWER"}
-              </button>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-slate-200 text-xs text-slate-700">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={incluirCatalogoActualizar}
+                    disabled={!enLinea}
+                    onChange={(e) => setIncluirCatalogoActualizar(e.target.checked)}
+                    className="h-4 w-4 accent-sky-700"
+                  />
+                  Al pulsar «Actualizar datos», incluir actualización de fecha del catálogo de paneles
+                </label>
+
+                {!enLinea && (
+                  <p className="text-amber-900 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded font-medium">
+                    Sin conexión: descargar serie, guardar mapa (zoom 17–19) y actualizar datos requieren internet. Se usan los datos locales guardados (
+                    {escenarios.find((s) => s.escenario.id === escenarioActivoId)?.tiene_serie
+                      ? `serie ${escenarios.find((s) => s.escenario.id === escenarioActivoId)?.fecha_descarga_serie ?? "guardada"}`
+                      : "sin serie aún"}
+                    {" · "}
+                    {mapa?.mapa_guardado?.disponible
+                      ? `mapa OSM ${mapa.mapa_guardado.fecha_descarga ?? "guardado"}`
+                      : "mapa vectorial local"}
+                    ).
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </form>

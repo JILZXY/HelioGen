@@ -77,6 +77,12 @@ export const BarraSuperior: React.FC<BarraSuperiorProps> = ({
           </div>
         </div>
 
+        {!enLinea && (
+          <div className="px-3.5 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+            Modo sin conexión activo: puedes editar escenarios y catálogo, ejecutar NSGA-II, inspeccionar el mapa y exportar resultados usando los datos guardados en disco. Las descargas externas permanecen deshabilitadas hasta recuperar conexión.
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-200 text-sm">
           <div className="flex items-center gap-3">
             <label htmlFor="selector-escenario-activo" className="font-semibold text-slate-700">

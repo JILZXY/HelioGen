@@ -66,6 +66,8 @@ export const MapaTerreno: React.FC<MapaTerrenoProps> = ({
   titulo = "Plano del terreno en coordenadas locales",
 }) => {
   const [mostrarCuadricula, setMostrarCuadricula] = useState(true);
+  const [mostrarMapaGuardado, setMostrarMapaGuardado] = useState(true);
+  const [zoomSeleccionado, setZoomSeleccionado] = useState<string>("18");
 
   const catalogoPorId = useMemo(
     () => new Map(catalogo.map((m) => [m.id, m])),
@@ -113,6 +115,16 @@ export const MapaTerreno: React.FC<MapaTerrenoProps> = ({
     lineasY.push(y0 + f * mapa.celda_m);
   }
 
+  const mapaGuardado = mapa.mapa_guardado;
+  const zoomsDisponibles = Object.keys(mapaGuardado?.teselas_por_zoom ?? {});
+  const zoomActivo = zoomsDisponibles.includes(zoomSeleccionado)
+    ? zoomSeleccionado
+    : zoomsDisponibles[0] ?? "18";
+  const teselasActivas =
+    mapaGuardado?.disponible && mostrarMapaGuardado
+      ? mapaGuardado.teselas_por_zoom?.[zoomActivo] ?? []
+      : [];
+
   return (
     <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -122,17 +134,52 @@ export const MapaTerreno: React.FC<MapaTerrenoProps> = ({
             Área útil: {mapa.area_permitida_m2.toFixed(2)} m² · N_max: {mapa.N_max} paneles · Celdas candidatas:{" "}
             {mapa.total_celdas_candidatas} (paso {mapa.celda_m} m)
           </p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {mapaGuardado?.disponible
+              ? `Fondo guardado: ${mapaGuardado.fuente} (descargado ${mapaGuardado.fecha_descarga ?? "sin fecha"}, ${mapaGuardado.total_teselas ?? 0} teselas).`
+              : "Sin mapa de fondo guardado — usando esquema vectorial local."}
+          </p>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={mostrarCuadricula}
-            onChange={(e) => setMostrarCuadricula(e.target.checked)}
-            className="h-4 w-4 accent-sky-700"
-          />
-          Mostrar cuadrícula de {mapa.celda_m} m
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          {mapaGuardado?.disponible && (
+            <>
+              <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={mostrarMapaGuardado}
+                  onChange={(e) => setMostrarMapaGuardado(e.target.checked)}
+                  className="h-4 w-4 accent-sky-700"
+                />
+                Mostrar mapa guardado de la zona
+              </label>
+              {mostrarMapaGuardado && zoomsDisponibles.length > 0 && (
+                <select
+                  value={zoomActivo}
+                  onChange={(e) => setZoomSeleccionado(e.target.value)}
+                  className="py-1 px-2 text-xs font-semibold"
+                  aria-label="Nivel de zoom del mapa guardado"
+                >
+                  {zoomsDisponibles.map((z) => (
+                    <option key={z} value={z}>
+                      Zoom {z}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </>
+          )}
+
+          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={mostrarCuadricula}
+              onChange={(e) => setMostrarCuadricula(e.target.checked)}
+              className="h-4 w-4 accent-sky-700"
+            />
+            Mostrar cuadrícula de {mapa.celda_m} m
+          </label>
+        </div>
       </div>
 
       <div className="border border-slate-300 rounded-lg bg-slate-50 overflow-hidden">
@@ -162,6 +209,28 @@ export const MapaTerreno: React.FC<MapaTerrenoProps> = ({
             </pattern>
           </defs>
 
+          {/* Teselas locales guardadas de OpenStreetMap (fondo sin conexión) */}
+          {teselasActivas.length > 0 && (
+            <g opacity={0.75}>
+              {teselasActivas.map((t) => {
+                const anchoTile = Math.max(0.1, t.x_max - t.x_min);
+                const altoTile = Math.max(0.1, t.y_max - t.y_min);
+                const yTileSvg = ymax + y0 - t.y_max;
+                return (
+                  <image
+                    key={`${t.z}-${t.x}-${t.y}`}
+                    href={t.url}
+                    x={t.x_min}
+                    y={yTileSvg}
+                    width={anchoTile}
+                    height={altoTile}
+                    preserveAspectRatio="none"
+                  />
+                );
+              })}
+            </g>
+          )}
+
           {/* Zonas del terreno */}
           {mapa.zonas.map((zona) => {
             const estilo = ESTILOS_ZONA[zona.clase] ?? ESTILOS_ZONA.permitida;
@@ -170,6 +239,7 @@ export const MapaTerreno: React.FC<MapaTerrenoProps> = ({
                 key={`${zona.id}-${idx}`}
                 points={puntosSvg(anillo, ymax, y0)}
                 fill={zona.clase === "prohibida" ? "url(#patron-prohibida)" : estilo.fill}
+                fillOpacity={teselasActivas.length > 0 ? 0.55 : 0.95}
                 stroke={estilo.stroke}
                 strokeWidth={trazoBase * 1.4}
               />
