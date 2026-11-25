@@ -11,6 +11,7 @@ from shapely.affinity import translate
 from shapely.geometry import Point, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
+from shapely.prepared import PreparedGeometry, prep
 
 METROS_POR_GRADO_LAT = 111320.0
 AREA_PANEL_REF_M2 = 1.998
@@ -71,6 +72,12 @@ class TerrenoCuadriculado:
     celdas_candidatas: dict[tuple[int, int], CeldaCandidata]
     area_permitida_m2: float
     n_max: int
+    predio_prep: PreparedGeometry | None = None
+    zona_prohibida_prep: PreparedGeometry | None = None
+    predio_es_rectangulo: bool = False
+    zona_prohibida_bounds: tuple[float, float, float, float] | None = None
+    celdas_ordenadas: list[tuple[tuple[int, int], CeldaCandidata]] | None = None
+    offsets_busqueda: list[tuple[int, int]] | None = None
 
 
 def latlon_a_local(lat: float, lon: float, lat0: float, lon0: float) -> tuple[float, float]:
@@ -214,6 +221,16 @@ def construir_terreno(escenario: dict[str, Any]) -> TerrenoCuadriculado:
     n_max_cfg = meta.get("N_max")
     n_max = int(n_max_cfg) if n_max_cfg is not None else max(1, int(math.floor(area_permitida / AREA_PANEL_REF_M2)))
 
+    celdas_ordenadas = sorted(celdas_candidatas.items(), key=lambda kv: (kv[0][0], kv[0][1]))
+    max_radio = max(n_columnas, n_filas)
+    offsets_busqueda = sorted(
+        ((dc, df) for dc in range(-max_radio, max_radio + 1) for df in range(-max_radio, max_radio + 1)),
+        key=lambda d: (d[0] * d[0] + d[1] * d[1], d[0], d[1]),
+    )
+
+    predio_es_rectangulo = abs(float(predio.area) - float(predio.envelope.area)) <= 1e-6
+    zona_prohibida_bounds = tuple(float(v) for v in zona_prohibida.bounds) if not zona_prohibida.is_empty else None
+
     return TerrenoCuadriculado(
         lat0=lat0,
         lon0=lon0,
@@ -233,6 +250,12 @@ def construir_terreno(escenario: dict[str, Any]) -> TerrenoCuadriculado:
         celdas_candidatas=celdas_candidatas,
         area_permitida_m2=area_permitida,
         n_max=n_max,
+        predio_prep=prep(predio),
+        zona_prohibida_prep=prep(zona_prohibida) if not zona_prohibida.is_empty else None,
+        predio_es_rectangulo=predio_es_rectangulo,
+        zona_prohibida_bounds=zona_prohibida_bounds,
+        celdas_ordenadas=celdas_ordenadas,
+        offsets_busqueda=offsets_busqueda,
     )
 
 
@@ -250,15 +273,16 @@ def huella_panel(
     ancho_mm: float,
     azimut_deg: float,
     inclinacion_deg: float,
+    margen_m: float = 0.0,
 ) -> Polygon:
-    """Construye el polígono continuo de la huella proyectada P_i del panel en metros."""
+    """Construye el polígono continuo de la huella proyectada P_i (opcionalmente expandido margen_m)."""
     largo_proy = (float(largo_mm) / 1000.0) * max(0.0, math.cos(math.radians(float(inclinacion_deg))))
     ancho_m = float(ancho_mm) / 1000.0
 
     # Si inclinación es 90°, la proyección teórica tiene grosor 0; se evita polígono degenerado mínimo para intersección
     largo_proy = max(largo_proy, 1e-6)
-    hx = largo_proy / 2.0
-    hy = ancho_m / 2.0
+    hx = largo_proy / 2.0 + float(margen_m)
+    hy = ancho_m / 2.0 + float(margen_m)
 
     phi = math.radians(float(azimut_deg))
     # Azimut: 0° norte (+y), 90° este (+x), 180° sur (-y), 270° oeste (-x)
@@ -272,12 +296,76 @@ def huella_panel(
     return Polygon(esquinas)
 
 
+OBBPanel = tuple[float, float, float, float, float, float, float, float, float, float, float, float]
+
+
+def crear_obb_panel(
+    centro_x: float,
+    centro_y: float,
+    largo_mm: float,
+    ancho_mm: float,
+    azimut_deg: float,
+    inclinacion_deg: float,
+) -> OBBPanel:
+    """Construye la representación OBB + AABB de un panel sin instanciar polígonos Shapely."""
+    largo_proy = max((float(largo_mm) / 1000.0) * max(0.0, math.cos(math.radians(float(inclinacion_deg)))), 1e-6)
+    hx = largo_proy * 0.5
+    hy = (float(ancho_mm) / 1000.0) * 0.5
+    phi = math.radians(float(azimut_deg))
+    ux = math.sin(phi)
+    uy = math.cos(phi)
+    vx = uy
+    vy = -ux
+    ax = hx * abs(ux) + hy * abs(vx)
+    ay = hx * abs(uy) + hy * abs(vy)
+    cx = float(centro_x)
+    cy = float(centro_y)
+    return (cx, cy, hx, hy, ux, uy, vx, vy, cx - ax, cy - ay, cx + ax, cy + ay)
+
+
+def obb_se_solapan(obb1: OBBPanel, obb2: OBBPanel, eps: float = 1e-7) -> bool:
+    """Verifica intersección exacta entre dos rectángulos rotados con AABB + SAT en 4 ejes."""
+    if (
+        obb1[8] >= obb2[10] - eps
+        or obb2[8] >= obb1[10] - eps
+        or obb1[9] >= obb2[11] - eps
+        or obb2[9] >= obb1[11] - eps
+    ):
+        return False
+
+    cx1, cy1, hx1, hy1, ux1, uy1, vx1, vy1, _, _, _, _ = obb1
+    cx2, cy2, hx2, hy2, ux2, uy2, vx2, vy2, _, _, _, _ = obb2
+    dx = cx2 - cx1
+    dy = cy2 - cy1
+
+    # Eje 1: (ux1, uy1)
+    if abs(dx * ux1 + dy * uy1) >= hx1 + hx2 * abs(ux2 * ux1 + uy2 * uy1) + hy2 * abs(vx2 * ux1 + vy2 * uy1) - eps:
+        return False
+    # Eje 2: (vx1, vy1)
+    if abs(dx * vx1 + dy * vy1) >= hy1 + hx2 * abs(ux2 * vx1 + uy2 * vy1) + hy2 * abs(vx2 * vx1 + vy2 * vy1) - eps:
+        return False
+    # Eje 3: (ux2, uy2)
+    if abs(dx * ux2 + dy * uy2) >= hx2 + hx1 * abs(ux1 * ux2 + uy1 * uy2) + hy1 * abs(vx1 * ux2 + vy1 * uy2) - eps:
+        return False
+    # Eje 4: (vx2, vy2)
+    if abs(dx * vx2 + dy * vy2) >= hy2 + hx1 * abs(ux1 * vx2 + uy1 * vy2) + hy1 * abs(vx1 * vx2 + vy1 * vy2) - eps:
+        return False
+
+    return True
+
+
 def poligono_separacion_panel(
     huella: Polygon,
     separacion_filas_m: float = 0.5,
     pasillo_m: float = 0.8,
 ) -> Polygon:
     """Construye P_i ∪ B_i con separación norte-sur entre filas y pasillo de mantenimiento."""
+    if pasillo_m <= 0 and separacion_filas_m <= 0:
+        return huella
+    if pasillo_m > 0 and separacion_filas_m / 2.0 <= pasillo_m:
+        # Un buffer mitre de pasillo_m contiene estrictamente a P_i y a la banda ±separacion_filas_m/2
+        return huella.buffer(pasillo_m, join_style="mitre")
+
     partes: list[BaseGeometry] = [huella]
     if pasillo_m > 0:
         partes.append(huella.buffer(pasillo_m, join_style="mitre"))
