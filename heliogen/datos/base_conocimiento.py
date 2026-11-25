@@ -337,7 +337,16 @@ def _validar_regla_5_tarifas(datos: dict[str, Any]) -> None:
                 )
 
 
-def _validar_regla_6_escenario(datos: dict[str, Any]) -> None:
+def _validar_fuente_y_fecha(entidad: dict[str, Any], contexto: str) -> None:
+    """Valida que una entidad de escenario registre fuente y fecha de origen."""
+    if not _es_texto_valido(entidad.get("fuente")):
+        raise ErrorIntegridadDatos(f"{contexto}: falta el campo obligatorio 'fuente'.")
+    fecha = entidad.get("fecha") or entidad.get("fecha_consulta") or entidad.get("fecha_descarga")
+    if not _es_texto_valido(fecha):
+        raise ErrorIntegridadDatos(f"{contexto}: falta el campo obligatorio 'fecha'.")
+
+
+def _validar_regla_6_escenario(datos: dict[str, Any], requerir_serie: bool = True) -> None:
     """Regla 6: un escenario activo debe referenciar sitio, serie meteorológica, demanda y costos."""
     escenario = datos.get("escenario")
     if escenario is None:
@@ -352,6 +361,7 @@ def _validar_regla_6_escenario(datos: dict[str, Any]) -> None:
     sitio = datos.get("sitio")
     if not isinstance(sitio, dict) or not sitio:
         raise ErrorIntegridadDatos("Regla 6 incumplida: el escenario activo no tiene 'sitio' definido.")
+    _validar_fuente_y_fecha(sitio, "Regla 6 (sitio)")
     if escenario.get("sitio_id") is not None and sitio.get("id") is not None:
         if escenario["sitio_id"] != sitio["id"]:
             raise ErrorIntegridadDatos(
@@ -359,14 +369,25 @@ def _validar_regla_6_escenario(datos: dict[str, Any]) -> None:
                 f"no coincide con 'sitio.id' ({sitio['id']!r})."
             )
 
-    if datos.get("serie_meteorologica") is None:
+    if requerir_serie and datos.get("serie_meteorologica") is None:
         raise ErrorIntegridadDatos(
             "Regla 6 incumplida: el escenario activo requiere una 'serie_meteorologica'."
         )
-    if datos.get("perfil_demanda") is None:
+    demanda = datos.get("perfil_demanda")
+    if not isinstance(demanda, dict) or demanda.get("D_dia_kWh_dia") is None:
         raise ErrorIntegridadDatos(
-            "Regla 6 incumplida: el escenario activo requiere un 'perfil_demanda'."
+            "Regla 6 incumplida: el escenario activo requiere un 'perfil_demanda' con 'D_dia_kWh_dia'."
         )
+    if not _es_numero(demanda["D_dia_kWh_dia"]) or demanda["D_dia_kWh_dia"] <= 0:
+        raise ErrorIntegridadDatos(
+            f"Regla 6 incumplida: 'D_dia_kWh_dia' debe ser positivo (recibido: {demanda['D_dia_kWh_dia']!r})."
+        )
+    _validar_fuente_y_fecha(demanda, "Regla 6 (perfil_demanda)")
+
+    for idx, zona in enumerate(datos.get("zona_terreno") or []):
+        _validar_fuente_y_fecha(zona, f"Regla 6 (zona_terreno[{idx}])")
+    for idx, obs in enumerate(datos.get("obstaculo") or []):
+        _validar_fuente_y_fecha(obs, f"Regla 6 (obstaculo[{idx}])")
 
     tiene_costos = bool(datos.get("regla_costo")) or bool(datos.get("reglas_costo_estimadas"))
     if not tiene_costos:
@@ -375,7 +396,7 @@ def _validar_regla_6_escenario(datos: dict[str, Any]) -> None:
         )
 
 
-def validar_integridad(datos: dict[str, Any]) -> bool:
+def validar_integridad(datos: dict[str, Any], requerir_serie: bool = True) -> bool:
     """Valida la base de conocimientos o escenario contra las 6 reglas de integridad de 02-datos-catalogo.md §3.
 
     Lanza `ErrorIntegridadDatos` (subclase de `ValueError`) con un mensaje claro si alguna regla falla.
@@ -390,7 +411,7 @@ def validar_integridad(datos: dict[str, Any]) -> bool:
     _validar_regla_3_obstaculos_protegidos(datos, zonas_por_id, lista_zonas)
     _validar_regla_4_serie_meteorologica(datos)
     _validar_regla_5_tarifas(datos)
-    _validar_regla_6_escenario(datos)
+    _validar_regla_6_escenario(datos, requerir_serie=requerir_serie)
     return True
 
 
