@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import math
 import time
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 import numpy as np
 from pymoo.core.callback import Callback
@@ -619,11 +619,12 @@ class TerminacionEstancamientoFrente(Termination):
 class CallbackHistorialHelioGen(Callback):
     """Registra por generación el frente factible, proporción de factibles y objetivos."""
 
-    def __init__(self) -> None:
+    def __init__(self, on_generacion: Callable[[dict[str, Any]], None] | None = None) -> None:
         super().__init__()
         self.t_inicio = time.perf_counter()
         self.t_ultimo = self.t_inicio
         self.historial: list[dict[str, Any]] = []
+        self.on_generacion = on_generacion
 
     def notify(self, algorithm: Any, **kwargs: Any) -> None:
         ahora = time.perf_counter()
@@ -665,18 +666,19 @@ class CallbackHistorialHelioGen(Callback):
                 "A_prom": float(np.mean(F[:, 2])),
             }
 
-        self.historial.append(
-            {
-                "generacion": int(algorithm.n_gen),
-                "n_poblacion": n_pob,
-                "n_factibles": n_fact,
-                "proporcion_factibles": prop_fact,
-                "tamano_frente": len(frente_objetivos),
-                "frente_objetivos": frente_objetivos,
-                "mejores_objetivos": mejores,
-                "promedio_objetivos": promedio,
-                "tiempo_generacion_s": round(ahora - self.t_ultimo, 4),
-                "tiempo_acumulado_s": round(ahora - self.t_inicio, 4),
-            }
-        )
+        registro = {
+            "generacion": int(algorithm.n_gen),
+            "n_poblacion": n_pob,
+            "n_factibles": n_fact,
+            "proporcion_factibles": prop_fact,
+            "tamano_frente": len(frente_objetivos),
+            "frente_objetivos": frente_objetivos,
+            "mejores_objetivos": mejores,
+            "promedio_objetivos": promedio,
+            "tiempo_generacion_s": round(ahora - self.t_ultimo, 4),
+            "tiempo_acumulado_s": round(ahora - self.t_inicio, 4),
+        }
+        self.historial.append(registro)
+        if self.on_generacion is not None:
+            self.on_generacion(registro)
         self.t_ultimo = ahora

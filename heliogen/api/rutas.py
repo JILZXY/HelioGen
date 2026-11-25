@@ -35,6 +35,7 @@ from heliogen.datos.catalogo import (
 )
 from heliogen.datos.escenarios import DIR_ESCENARIOS_POR_DEFECTO
 from heliogen.evaluacion import construir_terreno
+from heliogen.evolutivo import cargar_parametros_nsga2
 
 from .gestor_ejecuciones import GestorEjecuciones
 
@@ -151,10 +152,12 @@ def crear_app(
 
     @app.get("/api/estado")
     def obtener_estado() -> dict[str, Any]:
+        params_nsga2 = cargar_parametros_nsga2(ruta_base=ruta_base) if ruta_base.is_file() else {}
         return {
             "en_linea": bool(check_net()),
             "version_datos": _obtener_version_datos(ruta_base, ruta_cat),
             "fecha_ultima_descarga": _obtener_fecha_ultima_descarga(dir_esc),
+            "parametros_nsga2": params_nsga2,
         }
 
     # --- Catálogo ---

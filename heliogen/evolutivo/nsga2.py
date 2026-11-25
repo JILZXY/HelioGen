@@ -6,7 +6,7 @@ import copy
 import json
 import time
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 import numpy as np
 from pymoo.algorithms.moo.nsga2 import NSGA2
@@ -162,6 +162,7 @@ def evolucionar_nsga2(
     linea_base: Sequence[dict[str, Any]] | None = None,
     tabla_irradiancia: TablaIrradiancia | None = None,
     terreno: TerrenoCuadriculado | None = None,
+    on_generacion: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Ejecuta NSGA-II con los parámetros de 03-implementacion.md §2 y retorna el frente de Pareto."""
     t_inicio = time.perf_counter()
@@ -198,7 +199,7 @@ def evolucionar_nsga2(
         generaciones_max=int(params["generaciones_max"]),
         convergencia_generaciones=int(params["convergencia_generaciones"]),
     )
-    callback = CallbackHistorialHelioGen()
+    callback = CallbackHistorialHelioGen(on_generacion=on_generacion)
 
     res = minimize(
         problema,
@@ -237,6 +238,7 @@ def evolucionar_n_fijo(
     semilla: int | None = 42,
     tabla_irradiancia: TablaIrradiancia | None = None,
     terreno: TerrenoCuadriculado | None = None,
+    on_generacion: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Corrida de validación con N fijo igual a N0 (sin mutar el gen de activación)."""
     terreno_obj = terreno if terreno is not None else construir_terreno(escenario)
@@ -249,4 +251,5 @@ def evolucionar_n_fijo(
         n_fijo=n0,
         tabla_irradiancia=tabla,
         terreno=terreno_obj,
+        on_generacion=on_generacion,
     )

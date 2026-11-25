@@ -107,6 +107,8 @@ class TestApiHelioGen(unittest.TestCase):
         self.assertFalse(body["en_linea"])
         self.assertIn("HelioGen", body["version_datos"])
         self.assertIsNone(body["fecha_ultima_descarga"])
+        self.assertEqual(body["parametros_nsga2"]["poblacion"], 100)
+        self.assertEqual(body["parametros_nsga2"]["generaciones_max"], 200)
 
         self.en_linea = True
         resp2 = self.client.get("/api/estado")
@@ -242,6 +244,12 @@ class TestApiHelioGen(unittest.TestCase):
         self.assertGreaterEqual(datos_exec["metricas"]["R_peor_min"], 1.0)
         self.assertIn("proporcion_factibles_final", datos_exec["metricas"])
         self.assertIn("tiempo_total_s", datos_exec["metricas"])
+        self.assertIn("progreso", datos_exec)
+        self.assertEqual(datos_exec["progreso"]["porcentaje"], 100.0)
+        self.assertEqual(
+            datos_exec["progreso"]["generacion_actual"],
+            datos_exec["metricas"]["generaciones_ejecutadas"],
+        )
 
     def test_sirve_frontend_estatico_cuando_existe_dist(self) -> None:
         dist_dir = self.dir_tmp / "dist"

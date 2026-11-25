@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from heliogen.evolutivo import evolucionar_n_fijo, evolucionar_nsga2
+from heliogen.evolutivo import cargar_parametros_nsga2, evolucionar_n_fijo, evolucionar_nsga2
 
 
 def _a_json_seguro(obj: Any) -> Any:
@@ -92,16 +92,61 @@ class GestorEjecuciones:
     ) -> dict[str, Any]:
         with self._lock:
             registro = copy.deepcopy(self._ejecuciones[ejecucion_id])
+        params_base = cargar_parametros_nsga2(
+            escenario,
+            ruta_base=self.ruta_base_conocimiento,
+        ) if self.ruta_base_conocimiento and self.ruta_base_conocimiento.is_file() else cargar_parametros_nsga2(escenario)
+        if parametros:
+            params_base.update(parametros)
+        gen_max = int(params_base.get("generaciones_max", 200))
+
         registro["estado"] = "ejecutando"
         registro["fecha_inicio"] = datetime.now(timezone.utc).isoformat()
+        registro["parametros_usados"] = params_base
+        registro["progreso"] = {
+            "generacion_actual": 0,
+            "generaciones_max": gen_max,
+            "proporcion_factibles": 0.0,
+            "n_factibles": 0,
+            "tamano_frente": 0,
+            "porcentaje": 0.0,
+        }
         self._actualizar_estado(ejecucion_id, registro)
+
+        def _al_completar_generacion(reg_gen: dict[str, Any]) -> None:
+            gen_actual = int(reg_gen["generacion"])
+            with self._lock:
+                en_mem = self._ejecuciones.get(ejecucion_id)
+                if en_mem is not None:
+                    en_mem["historial"].append(copy.deepcopy(_a_json_seguro(reg_gen)))
+                    en_mem["progreso"] = {
+                        "generacion_actual": gen_actual,
+                        "generaciones_max": gen_max,
+                        "proporcion_factibles": float(reg_gen["proporcion_factibles"]),
+                        "n_factibles": int(reg_gen["n_factibles"]),
+                        "tamano_frente": int(reg_gen["tamano_frente"]),
+                        "porcentaje": round(min(100.0, (gen_actual / max(1, gen_max)) * 100.0), 1),
+                    }
 
         try:
             if modo == "n_fijo":
-                res = evolucionar_n_fijo(escenario=escenario, parametros=parametros, semilla=semilla)
+                res = evolucionar_n_fijo(
+                    escenario=escenario,
+                    parametros=parametros,
+                    semilla=semilla,
+                    on_generacion=_al_completar_generacion,
+                )
             else:
-                res = evolucionar_nsga2(escenario=escenario, parametros=parametros, semilla=semilla)
+                res = evolucionar_nsga2(
+                    escenario=escenario,
+                    parametros=parametros,
+                    semilla=semilla,
+                    on_generacion=_al_completar_generacion,
+                )
 
+            gens_final = int(res["generaciones_ejecutadas"])
+            prop_final = float(res["historial"][-1]["proporcion_factibles"]) if res["historial"] else 0.0
+            n_fact_final = int(res["historial"][-1]["n_factibles"]) if res["historial"] else 0
             registro.update(
                 {
                     "estado": "completado",
@@ -111,6 +156,14 @@ class GestorEjecuciones:
                     "diagnostico_infactibilidad": res["diagnostico_infactibilidad"],
                     "historial": res["historial"],
                     "metricas": _construir_metricas(res),
+                    "progreso": {
+                        "generacion_actual": gens_final,
+                        "generaciones_max": gen_max,
+                        "proporcion_factibles": prop_final,
+                        "n_factibles": n_fact_final,
+                        "tamano_frente": len(res["frente_pareto"]),
+                        "porcentaje": 100.0,
+                    },
                     "N0": res["N0"],
                     "N_max": res["N_max"],
                     "N_fijo": res["N_fijo"],

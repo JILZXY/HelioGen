@@ -4,6 +4,15 @@ export interface EstadoApi {
   en_linea: boolean;
   version_datos: string;
   fecha_ultima_descarga: string | null;
+  parametros_nsga2?: {
+    poblacion: number;
+    generaciones_max: number;
+    torneo: number;
+    cruce: number;
+    mutacion_gen: number;
+    mutacion_activacion: number;
+    convergencia_generaciones: number;
+  };
 }
 
 export interface ModeloPanel {
@@ -195,6 +204,8 @@ export interface RegistroGeneracion {
   proporcion_factibles: number;
   tamano_frente: number;
   mejores_objetivos: { C_min: number; E_max: number; A_min: number } | null;
+  promedio_objetivos?: { C_prom: number; E_prom: number; A_prom: number } | null;
+  tiempo_acumulado_s?: number;
 }
 
 export interface Ejecucion {
@@ -210,6 +221,15 @@ export interface Ejecucion {
   historial: RegistroGeneracion[];
   N0?: number;
   N_max?: number;
+  progreso?: {
+    generacion_actual: number;
+    generaciones_max: number;
+    proporcion_factibles: number;
+    n_factibles: number;
+    tamano_frente: number;
+    porcentaje: number;
+  };
+  parametros_usados?: Record<string, number>;
   metricas: {
     R_peor_min: number | null;
     R_peor_max: number | null;

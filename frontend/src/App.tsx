@@ -109,6 +109,7 @@ export default function App() {
         {seccion === "ejecutar" && (
           <SeccionEjecutar
             escenario={escenarioActivo}
+            estadoApi={estado}
             onEjecucionLista={(execId) => {
               setEjecucionSeleccionadaId(execId);
               setSeccion("resultados");
@@ -121,6 +122,7 @@ export default function App() {
             escenarioActivoId={escenarioActivoId}
             ejecucionSeleccionadaId={ejecucionSeleccionadaId}
             catalogo={catalogo}
+            estadoApi={estado}
           />
         )}
       </main>

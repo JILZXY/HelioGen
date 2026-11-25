@@ -1,18 +1,25 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api/client";
-import type { Ejecucion, MapaEscenario, ModeloPanel } from "../types";
+import type { Ejecucion, EstadoApi, MapaEscenario, ModeloPanel } from "../types";
+import { exportarConfiguracionJSON, exportarFrenteCSV } from "../utils/exportar";
+import { DetalleConfiguracion } from "./DetalleConfiguracion";
+import { GraficaPareto } from "./GraficaPareto";
+import { GraficasEvolucion } from "./GraficasEvolucion";
 import { MapaTerreno } from "./MapaTerreno";
+import { TablaComparativaPareto } from "./TablaComparativaPareto";
 
 interface SeccionResultadosProps {
   escenarioActivoId: string | null;
   ejecucionSeleccionadaId: string | null;
   catalogo: ModeloPanel[];
+  estadoApi: EstadoApi | null;
 }
 
 export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
   escenarioActivoId,
   ejecucionSeleccionadaId,
   catalogo,
+  estadoApi,
 }) => {
   const [ejecuciones, setEjecuciones] = useState<Ejecucion[]>([]);
   const [ejecucionId, setEjecucionId] = useState<string | null>(ejecucionSeleccionadaId);
@@ -20,9 +27,11 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
   const [mapa, setMapa] = useState<MapaEscenario | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mensajeExport, setMensajeExport] = useState<string | null>(null);
 
   useEffect(() => {
     setEjecucionId(ejecucionSeleccionadaId);
+    setIndiceConfig(0);
   }, [ejecucionSeleccionadaId]);
 
   useEffect(() => {
@@ -33,6 +42,7 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
     }
     setCargando(true);
     setError(null);
+    setMensajeExport(null);
     Promise.all([
       api.listarEjecuciones(escenarioActivoId),
       api.obtenerMapa(escenarioActivoId, false),
@@ -40,8 +50,9 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
       .then(([lista, mapaEsc]) => {
         setEjecuciones(lista);
         setMapa(mapaEsc);
-        if (!ejecucionId && lista.length > 0) {
+        if (lista.length > 0 && (!ejecucionId || !lista.some((e) => e.id === ejecucionId))) {
           setEjecucionId(lista[0].id);
+          setIndiceConfig(0);
         }
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Error cargando resultados."))
@@ -51,13 +62,14 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
   const ejecucion = ejecuciones.find((e) => e.id === ejecucionId) ?? ejecuciones[0] ?? null;
   const frente = ejecucion?.frente_pareto ?? [];
   const configActiva = frente[indiceConfig] ?? null;
+  const versionDatos = estadoApi?.version_datos ?? "HelioGen v2";
 
   if (!escenarioActivoId) {
     return (
       <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm">
         <h2 className="text-xl font-bold text-slate-900">Resultados</h2>
         <p className="text-slate-600 mt-2">
-          Selecciona un escenario activo para consultar sus ejecuciones y frente de Pareto.
+          Selecciona un escenario activo para consultar sus ejecuciones, frente de Pareto y gráficas de evolución.
         </p>
       </section>
     );
@@ -66,32 +78,72 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
   return (
     <div className="space-y-6">
       <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Resultados de optimización</h2>
+            <h2 className="text-xl font-bold text-slate-900">Resultados y frente de Pareto</h2>
             <p className="text-sm text-slate-600">
-              Selecciona una configuración del frente de Pareto para dibujar sus paneles sobre el terreno.
+              Explora las soluciones no dominadas, compara sus métricas y exporta los reportes.
             </p>
           </div>
 
-          {ejecuciones.length > 0 && (
-            <select
-              value={ejecucion?.id ?? ""}
-              onChange={(e) => {
-                setEjecucionId(e.target.value);
-                setIndiceConfig(0);
-              }}
-              className="text-sm"
-            >
-              {ejecuciones.map((ej) => (
-                <option key={ej.id} value={ej.id}>
-                  {ej.id} ({ej.estado}) — {ej.metricas?.tamano_frente ?? 0} soluciones
-                </option>
-              ))}
-            </select>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {ejecuciones.length > 0 && (
+              <select
+                value={ejecucion?.id ?? ""}
+                onChange={(e) => {
+                  setEjecucionId(e.target.value);
+                  setIndiceConfig(0);
+                  setMensajeExport(null);
+                }}
+                className="text-sm"
+              >
+                {ejecuciones.map((ej) => (
+                  <option key={ej.id} value={ej.id}>
+                    {ej.id} ({ej.estado}) — {ej.metricas?.tamano_frente ?? ej.frente_pareto.length} soluciones
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {ejecucion && frente.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const archivo = exportarFrenteCSV(ejecucion, versionDatos);
+                    setMensajeExport(`Archivo CSV descargado: ${archivo}`);
+                  }}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-lg"
+                >
+                  Exportar frente (CSV)
+                </button>
+                {configActiva && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const archivo = exportarConfiguracionJSON(
+                        ejecucion,
+                        configActiva,
+                        indiceConfig,
+                        versionDatos
+                      );
+                      setMensajeExport(`Reporte JSON descargado: ${archivo}`);
+                    }}
+                    className="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold rounded-lg"
+                  >
+                    Exportar configuración #{indiceConfig + 1} (JSON)
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
+        {mensajeExport && (
+          <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-lg text-sm text-emerald-900 font-medium">
+            {mensajeExport}
+          </div>
+        )}
         {error && <p className="text-sm text-red-800 font-medium">{error}</p>}
         {cargando && <p className="text-sm text-slate-600">Cargando resultados...</p>}
 
@@ -107,51 +159,25 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
             <p className="text-sm mt-1">{ejecucion.diagnostico_infactibilidad.recomendacion}</p>
           </div>
         )}
-
-        {frente.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-slate-300 text-slate-700">
-                  <th className="py-2 pr-3 font-semibold">#</th>
-                  <th className="py-2 pr-3 font-semibold">N paneles</th>
-                  <th className="py-2 pr-3 font-semibold">Costo C(X) (MXN)</th>
-                  <th className="py-2 pr-3 font-semibold">Producción E(X) (kWh/año)</th>
-                  <th className="py-2 pr-3 font-semibold">Área A(X) (m²)</th>
-                  <th className="py-2 pr-3 font-semibold">R_peor (mes)</th>
-                  <th className="py-2 font-semibold">L_sh (%)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {frente.map((sol, idx) => {
-                  const seleccionada = idx === indiceConfig;
-                  return (
-                    <tr
-                      key={idx}
-                      onClick={() => setIndiceConfig(idx)}
-                      className={`cursor-pointer ${
-                        seleccionada ? "bg-sky-50 font-semibold" : "hover:bg-slate-50"
-                      }`}
-                    >
-                      <td className="py-2 pr-3">{idx + 1}</td>
-                      <td className="py-2 pr-3">{sol.N}</td>
-                      <td className="py-2 pr-3">${sol.C.toLocaleString("es-MX", { maximumFractionDigits: 2 })}</td>
-                      <td className="py-2 pr-3">{sol.E.toFixed(1)}</td>
-                      <td className="py-2 pr-3">{sol.A.toFixed(2)}</td>
-                      <td className="py-2 pr-3">
-                        {sol.R_peor.toFixed(2)} (mes {sol.mes_peor})
-                      </td>
-                      <td className="py-2">
-                        {sol.L_sh !== null ? `${sol.L_sh.toFixed(2)} %` : "N/A"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
+
+      {frente.length > 0 && (
+        <>
+          <GraficaPareto
+            frente={frente}
+            indiceSeleccionado={indiceConfig}
+            onSeleccionar={setIndiceConfig}
+          />
+
+          <TablaComparativaPareto
+            frente={frente}
+            indiceSeleccionado={indiceConfig}
+            onSeleccionar={setIndiceConfig}
+          />
+
+          <DetalleConfiguracion configuracion={configActiva} indice={indiceConfig} />
+        </>
+      )}
 
       <MapaTerreno
         mapa={mapa}
@@ -161,10 +187,12 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
         catalogo={catalogo}
         titulo={
           configActiva
-            ? `Arreglo seleccionado (#${indiceConfig + 1}: ${configActiva.N} paneles)`
+            ? `Posición en el terreno — Configuración #${indiceConfig + 1} (${configActiva.N} paneles)`
             : "Plano del arreglo"
         }
       />
+
+      {ejecucion && <GraficasEvolucion historial={ejecucion.historial} />}
     </div>
   );
 };
