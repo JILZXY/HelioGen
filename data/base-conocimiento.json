@@ -1,0 +1,209 @@
+{
+  "documento": "HelioGen — Base de conocimientos normalizada (v2, 2026-11-25)",
+  "nota": "Catálogo y parámetros son los adoptados en el reporte. Los datos del sitio, el terreno, los obstáculos y la demanda son de cada escenario y se registran aquí con su fuente y fecha cuando se definan; no se inventan valores de sitio.",
+  "entidades": {
+    "fuente_datos": [
+      "id",
+      "tipo",
+      "nombre",
+      "fecha_consulta",
+      "version"
+    ],
+    "sitio": [
+      "id",
+      "nombre",
+      "latitud",
+      "longitud",
+      "lat0",
+      "lon0",
+      "zona_horaria",
+      "albedo"
+    ],
+    "zona_terreno": [
+      "id",
+      "sitio_id",
+      "poligono_latlon",
+      "clase",
+      "tarifa_preparacion_MXN_m2"
+    ],
+    "obstaculo": [
+      "id",
+      "sitio_id",
+      "poligono_latlon",
+      "altura_m",
+      "tipo",
+      "protegido"
+    ],
+    "modelo_panel": [
+      "id",
+      "fabricante",
+      "modelo",
+      "P_STC_W",
+      "largo_mm",
+      "ancho_mm",
+      "eficiencia",
+      "coef_temp_Pmax_pct_C",
+      "NOCT_C",
+      "precio_ref_MXN",
+      "fuente",
+      "fecha"
+    ],
+    "serie_meteorologica": [
+      "id",
+      "sitio_id",
+      "anio",
+      "fuente",
+      "fecha_descarga",
+      "parametros",
+      "horas"
+    ],
+    "perfil_demanda": [
+      "id",
+      "sitio_id",
+      "D_dia_kWh_dia",
+      "fuente",
+      "fecha"
+    ],
+    "regla_costo": [
+      "id",
+      "concepto",
+      "tarifa_MXN",
+      "unidad",
+      "fuente",
+      "fecha",
+      "calidad"
+    ],
+    "escenario": [
+      "id",
+      "sitio_id",
+      "anio",
+      "N_max",
+      "celda_m",
+      "eta_fija",
+      "separacion_filas_m",
+      "pasillo_m",
+      "moneda",
+      "fecha_base"
+    ],
+    "colocacion_candidata": [
+      "id",
+      "escenario_id",
+      "columna",
+      "fila",
+      "clase_celda"
+    ]
+  },
+  "catalogo": [
+    {
+      "id": "TRI-NEG9RC27-450",
+      "fabricante": "Trina Solar",
+      "modelo": "Vertex S+ TSM-NEG9RC.27 — 450 W",
+      "P_STC_W": 450,
+      "largo_mm": 1762,
+      "ancho_mm": 1134,
+      "eficiencia": 0.225,
+      "coef_temp_Pmax_pct_C": -0.29,
+      "NOCT_C": 43,
+      "precio_ref_MXN": 4050,
+      "fuente": "Ficha técnica Trina Solar, 2024",
+      "fecha": "2026-11-25"
+    },
+    {
+      "id": "JIN-54HL4R-440",
+      "fabricante": "JinkoSolar",
+      "modelo": "Tiger Neo JKM440N-54HL4R — 440 W",
+      "P_STC_W": 440,
+      "largo_mm": 1762,
+      "ancho_mm": 1134,
+      "eficiencia": 0.2202,
+      "coef_temp_Pmax_pct_C": -0.29,
+      "NOCT_C": 45,
+      "precio_ref_MXN": 3960,
+      "fuente": "Ficha técnica JinkoSolar, 2022",
+      "fecha": "2026-11-25"
+    },
+    {
+      "id": "CSI-48TM-460",
+      "fabricante": "Canadian Solar",
+      "modelo": "TOPHiKu6 CS6.2-48TM-460 — 460 W",
+      "P_STC_W": 460,
+      "largo_mm": 1762,
+      "ancho_mm": 1134,
+      "eficiencia": 0.23,
+      "coef_temp_Pmax_pct_C": -0.29,
+      "NOCT_C": 41,
+      "precio_ref_MXN": 4140,
+      "fuente": "Ficha técnica Canadian Solar, 2025",
+      "fecha": "2026-11-25"
+    },
+    {
+      "id": "LGI-54HTB-435",
+      "fabricante": "LONGi",
+      "modelo": "Hi-MO X6 Explorer LR5-54HTB-435M — 435 W",
+      "P_STC_W": 435,
+      "largo_mm": 1722,
+      "ancho_mm": 1134,
+      "eficiencia": 0.223,
+      "coef_temp_Pmax_pct_C": -0.29,
+      "NOCT_C": 45,
+      "precio_ref_MXN": 3915,
+      "fuente": "Ficha técnica LONGi",
+      "fecha": "2026-11-25"
+    }
+  ],
+  "reglas_costo_estimadas": [
+    {
+      "concepto": "soporte",
+      "tarifa_MXN": 750,
+      "unidad": "por panel",
+      "calidad": "estimado"
+    },
+    {
+      "concepto": "montaje",
+      "tarifa_MXN": 500,
+      "unidad": "por panel",
+      "calidad": "estimado"
+    },
+    {
+      "concepto": "preparacion_terreno",
+      "tarifa_MXN": 80,
+      "unidad": "por m2",
+      "calidad": "estimado"
+    },
+    {
+      "concepto": "costo_fijo",
+      "tarifa_MXN": 1200,
+      "unidad": "por proyecto",
+      "calidad": "estimado"
+    }
+  ],
+  "parametros": {
+    "celda_m": 0.5,
+    "eta_fija": 0.85,
+    "separacion_filas_m": 0.5,
+    "pasillo_m": 0.8,
+    "albedo": 0.2,
+    "azimut_pasos_grados": 15,
+    "inclinacion_pasos_grados": 5,
+    "nsga2": {
+      "poblacion": 100,
+      "generaciones_max": 200,
+      "torneo": 3,
+      "cruce": 0.9,
+      "mutacion_gen": 0.1,
+      "mutacion_activacion": 0.05,
+      "convergencia_generaciones": 30
+    }
+  },
+  "fuentes": {
+    "serie_meteorologica": "API de NASA POWER, temporal/hourly/point, comunidad RE, parametros ALLSKY_SFC_SW_DWN y T2M, formato JSON, zona horaria UTC",
+    "transposicion": "pvlib get_total_irradiance, modelo Hay-Davies; descomposicion Erbs si la API no entrega DNI/DHI",
+    "modelo_termico": "NOCT, formula (13) del reporte"
+  },
+  "escenario_ejemplo": null,
+  "sitio": null,
+  "zona_terreno": [],
+  "obstaculo": [],
+  "perfil_demanda": null,
+  "serie_meteorologica": null
+}

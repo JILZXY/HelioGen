@@ -1,0 +1,62 @@
+{
+  "documento": "HelioGen — Catálogo de paneles fotovoltaicos (v2, 2026-11-25)",
+  "nota": "Fichas técnicas verificadas en noviembre de 2026 y precios de referencia estimados con la regla 9 MXN/Wp.",
+  "catalogo": [
+    {
+      "id": "TRI-NEG9RC27-450",
+      "fabricante": "Trina Solar",
+      "modelo": "Vertex S+ TSM-NEG9RC.27 — 450 W",
+      "P_STC_W": 450,
+      "largo_mm": 1762,
+      "ancho_mm": 1134,
+      "eficiencia": 0.225,
+      "coef_temp_Pmax_pct_C": -0.29,
+      "NOCT_C": 43,
+      "precio_ref_MXN": 4050,
+      "fuente": "Ficha técnica Trina Solar, 2024",
+      "fecha": "2026-11-25"
+    },
+    {
+      "id": "JIN-54HL4R-440",
+      "fabricante": "JinkoSolar",
+      "modelo": "Tiger Neo JKM440N-54HL4R — 440 W",
+      "P_STC_W": 440,
+      "largo_mm": 1762,
+      "ancho_mm": 1134,
+      "eficiencia": 0.2202,
+      "coef_temp_Pmax_pct_C": -0.29,
+      "NOCT_C": 45,
+      "precio_ref_MXN": 3960,
+      "fuente": "Ficha técnica JinkoSolar, 2022",
+      "fecha": "2026-11-25"
+    },
+    {
+      "id": "CSI-48TM-460",
+      "fabricante": "Canadian Solar",
+      "modelo": "TOPHiKu6 CS6.2-48TM-460 — 460 W",
+      "P_STC_W": 460,
+      "largo_mm": 1762,
+      "ancho_mm": 1134,
+      "eficiencia": 0.23,
+      "coef_temp_Pmax_pct_C": -0.29,
+      "NOCT_C": 41,
+      "precio_ref_MXN": 4140,
+      "fuente": "Ficha técnica Canadian Solar, 2025",
+      "fecha": "2026-11-25"
+    },
+    {
+      "id": "LGI-54HTB-435",
+      "fabricante": "LONGi",
+      "modelo": "Hi-MO X6 Explorer LR5-54HTB-435M — 435 W",
+      "P_STC_W": 435,
+      "largo_mm": 1722,
+      "ancho_mm": 1134,
+      "eficiencia": 0.223,
+      "coef_temp_Pmax_pct_C": -0.29,
+      "NOCT_C": 45,
+      "precio_ref_MXN": 3915,
+      "fuente": "Ficha técnica LONGi",
+      "fecha": "2026-11-25"
+    }
+  ]
+}

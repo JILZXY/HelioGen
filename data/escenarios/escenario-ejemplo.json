@@ -1,0 +1,22 @@
+{
+  "nota": "Escenario de ejemplo vacío. Los datos de sitio, terreno, obstáculos, demanda, serie meteorológica y tarifas específicas deben definirse por escenario con su fuente y fecha; no se inventan valores.",
+  "escenario": {
+    "id": null,
+    "sitio_id": null,
+    "anio": null,
+    "N_max": null,
+    "celda_m": 0.5,
+    "eta_fija": 0.85,
+    "separacion_filas_m": 0.5,
+    "pasillo_m": 0.8,
+    "moneda": "MXN",
+    "fecha_base": "2026-11-25"
+  },
+  "sitio": null,
+  "zona_terreno": [],
+  "obstaculo": [],
+  "perfil_demanda": null,
+  "serie_meteorologica": null,
+  "regla_costo": [],
+  "colocacion_candidata": []
+}

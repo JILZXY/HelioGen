@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+numpy
+pandas
+pvlib
+shapely
+pymoo
+matplotlib
+requests
+pytest
