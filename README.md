@@ -13,6 +13,7 @@ Sistema basado en algoritmos genéticos multiobjetivo (**NSGA-II** con número v
 - `data/`: `base-conocimiento.json`, `catalogo.json` y carpeta `escenarios/`.
 - `docs/`: resultados de verificación del modelo (`docs/verificacion-casos.md`).
 - `tests/`: pruebas automatizadas por módulo, API y casos oficiales de verificación.
+- `Dockerfile`, `docker-compose.yml`, `.dockerignore`: empaquetado opcional en contenedor Docker para distribución reproducible.
 
 ---
 
@@ -40,7 +41,7 @@ npm --prefix frontend run build
 
 ---
 
-## Cómo arrancar en local
+## Cómo arrancar sin Docker (en local)
 
 Con el entorno virtual activado (o invocando directamente `.venv\Scripts\python.exe`):
 
@@ -57,6 +58,21 @@ También es posible arrancar explícitamente con Uvicorn sin abrir navegador aut
 Endpoints principales en `http://127.0.0.1:8000`:
 - `/` — interfaz web de HelioGen (si existe `frontend/dist`).
 - `/api/estado` — estado de conexión local (`en_linea`), versión de datos y fecha de última descarga.
+
+## Cómo construir y arrancar con Docker (opcional, para distribución)
+
+Docker es **opcional** (recomendado para distribuir o reproducir el entorno científico fijo con Python 3.12, `pvlib`, `shapely` y `pymoo`). El servidor dentro del contenedor y el arranque local sin Docker (`python -m heliogen.app`) comparten exactamente los mismos datos persistentes en `./data` gracias al montaje de volumen `./data:/app/data` (catálogo, escenarios, series meteorológicas, ejecuciones y teselas de mapa guardadas).
+
+```powershell
+# Construir la imagen multi-etapa (Node 20 + Python 3.12-slim) y levantar el servicio
+docker compose up --build
+```
+
+Una vez iniciado, abre la interfaz y la API en `http://localhost:8000`. Dentro del contenedor, todas las funciones offline siguen operando con `./data` aunque no haya acceso a internet. Para detener el contenedor:
+
+```powershell
+docker compose down
+```
 
 ---
 
