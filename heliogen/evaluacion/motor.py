@@ -21,6 +21,7 @@ from .geometria import (
     huella_panel,
     obb_se_solapan,
     sombreado,
+    sombreado_panel_rotado,
 )
 
 
@@ -95,6 +96,49 @@ def _resolver_regla_costo(
 
 def _bounds_solapan(b1: tuple[float, float, float, float], b2: tuple[float, float, float, float]) -> bool:
     return not (b1[2] <= b2[0] or b2[2] <= b1[0] or b1[3] <= b2[1] or b2[3] <= b1[1])
+
+
+def _panel_choca_zona_prohibida_obb(
+    obb: OBBPanel,
+    terreno: TerrenoCuadriculado,
+    poly_fn: Any,
+) -> bool:
+    """Verifica invasión a zona prohibida usando OBB por parte y Shapely solo ante duda geométrica."""
+    if terreno.zona_prohibida.is_empty:
+        return False
+    partes = terreno.zona_prohibida_partes
+    if not partes:
+        zb = terreno.zona_prohibida_bounds
+        if zb is not None and not _bounds_solapan(obb[8:12], zb):
+            return False
+        poly = poly_fn()
+        cruza = (
+            terreno.zona_prohibida_prep.intersects(poly)
+            if terreno.zona_prohibida_prep is not None
+            else poly.intersects(terreno.zona_prohibida)
+        )
+        return bool(cruza and poly.intersection(terreno.zona_prohibida).area > 1e-9)
+
+    p_bounds = obb[8:12]
+    necesita_shapely = False
+    for _, gb, obb_proh in partes:
+        if not _bounds_solapan(p_bounds, gb):
+            continue
+        if obb_proh is not None:
+            if obb_se_solapan(obb, obb_proh):
+                return True
+        else:
+            necesita_shapely = True
+    if not necesita_shapely:
+        return False
+
+    poly = poly_fn()
+    cruza = (
+        terreno.zona_prohibida_prep.intersects(poly)
+        if terreno.zona_prohibida_prep is not None
+        else poly.intersects(terreno.zona_prohibida)
+    )
+    return bool(cruza and poly.intersection(terreno.zona_prohibida).area > 1e-9)
 
 
 def _evaluar_panel_espacial(
@@ -210,11 +254,7 @@ def evaluar_configuracion(
     e_total_hora = np.zeros(n_horas, dtype=float)
     sol_tup = (tabla.solar_azimuth, tabla.solar_elevation)
     tiene_obstaculos = bool(terreno_obj.obstaculos)
-    usar_obb_perezoso = (
-        terreno_obj.predio_es_rectangulo
-        and terreno_obj.zona_prohibida.is_empty
-        and not tiene_obstaculos
-    )
+    usar_obb_perezoso = terreno_obj.predio_es_rectangulo
     regiones_rapidas: list[Polygon] | None = [] if pasillo > 0 and sep_filas / 2.0 <= pasillo else None
     conteos_orientacion: dict[tuple[str, int, int], int] = {}
 
@@ -245,6 +285,13 @@ def evaluar_configuracion(
         area_huellas += area_huella_panel(largo_mm, ancho_mm, float(theta))
 
         poly_panel: Polygon | None = None
+
+        def _obtener_poly() -> Polygon:
+            nonlocal poly_panel
+            if poly_panel is None:
+                poly_panel = huella_panel(*geom_args)
+            return poly_panel
+
         if usar_obb_perezoso:
             celda_ok = celda_key in terreno_obj.celdas_candidatas
             predio_ok = (
@@ -253,11 +300,12 @@ def evaluar_configuracion(
                 and obb_panel[9] >= terreno_obj.y0 - 1e-7
                 and obb_panel[11] <= terreno_obj.ymax + 1e-7
             )
+            choca_proh = _panel_choca_zona_prohibida_obb(obb_panel, terreno_obj, _obtener_poly)
             choca_obb = any(obb_se_solapan(obb_panel, prev_obb) for _, prev_obb, _ in huellas_con_obb)
-            if celda_ok and predio_ok and not choca_obb:
+            if celda_ok and predio_ok and not choca_proh and not choca_obb:
                 panel_valido, viol_panel, motivo_panel = True, 0.0, None
             else:
-                poly_panel = huella_panel(*geom_args)
+                _obtener_poly()
                 prev_materializados: list[tuple[Polygon, OBBPanel]] = []
                 for p_prev, prev_obb, prev_args in huellas_con_obb:
                     if obb_se_solapan(obb_panel, prev_obb):
@@ -271,7 +319,7 @@ def evaluar_configuracion(
                     obb=obb_panel,
                 )
         else:
-            poly_panel = huella_panel(*geom_args)
+            _obtener_poly()
             prev_materializados = [
                 (p_prev if p_prev is not None else huella_panel(*prev_args), prev_obb)
                 for p_prev, prev_obb, prev_args in huellas_con_obb
@@ -311,16 +359,33 @@ def evaluar_configuracion(
         i_az = tabla.indice_azimut[phi]
         i_inc = tabla.indice_inclinacion[theta]
         if tiene_obstaculos:
-            if poly_panel is None:
-                poly_panel = huella_panel(*geom_args)
+            clave_sombra = (round(cx, 4), round(cy, 4), largo_mm, ancho_mm, float(phi) % 180.0, float(theta))
+            s_panel = tabla.cache_sombreado.get(clave_sombra)
+            if s_panel is None:
+                if tabla.sombras_vec is not None:
+                    s_panel = sombreado_panel_rotado(
+                        cx,
+                        cy,
+                        largo_mm,
+                        ancho_mm,
+                        float(phi),
+                        float(theta),
+                        tabla.sombras_vec,
+                        tabla.cache_sombras_rotadas,
+                    )
+                else:
+                    if poly_panel is None:
+                        poly_panel = huella_panel(*geom_args)
+                    s_panel = sombreado(
+                        poly_panel,
+                        terreno_obj.obstaculos,
+                        sol_tup,
+                        sombras_precalculadas=tabla.sombras_precalculadas,
+                        sombras_vec=tabla.sombras_vec,
+                    )
+                tabla.cache_sombreado[clave_sombra] = s_panel
             e0_panel = tabla.e0_por_modelo[modelo_id][i_az, i_inc, :]
             e0_total_hora += e0_panel
-            s_panel = sombreado(
-                poly_panel,
-                terreno_obj.obstaculos,
-                sol_tup,
-                sombras_precalculadas=tabla.sombras_precalculadas,
-            )
             e_total_hora += e0_panel * (1.0 - s_panel)
         else:
             clave_or = (modelo_id, i_az, i_inc)
@@ -472,6 +537,14 @@ def _panel_valido_obb(
     if celda_key not in terreno.celdas_candidatas:
         return False
 
+    poly_cache: Polygon | None = None
+
+    def _obtener_poly_val() -> Polygon:
+        nonlocal poly_cache
+        if poly_cache is None:
+            poly_cache = huella_panel(cx, cy, largo_mm, ancho_mm, phi, theta)
+        return poly_cache
+
     cx, cy = obb[0], obb[1]
     if terreno.predio_es_rectangulo:
         if (
@@ -482,7 +555,7 @@ def _panel_valido_obb(
         ):
             return False
     else:
-        poly = huella_panel(cx, cy, largo_mm, ancho_mm, phi, theta)
+        poly = _obtener_poly_val()
         predio_ok = (
             terreno.predio_prep.covers(poly)
             if terreno.predio_prep is not None
@@ -491,17 +564,8 @@ def _panel_valido_obb(
         if not predio_ok:
             return False
 
-    if not terreno.zona_prohibida.is_empty:
-        zb = terreno.zona_prohibida_bounds
-        if zb is None or _bounds_solapan(obb[8:12], zb):
-            poly = huella_panel(cx, cy, largo_mm, ancho_mm, phi, theta)
-            cruza_proh = (
-                terreno.zona_prohibida_prep.intersects(poly)
-                if terreno.zona_prohibida_prep is not None
-                else poly.intersects(terreno.zona_prohibida)
-            )
-            if cruza_proh and poly.intersection(terreno.zona_prohibida).area > 1e-9:
-                return False
+    if _panel_choca_zona_prohibida_obb(obb, terreno, _obtener_poly_val):
+        return False
 
     for prev in obbs_aceptados:
         if obb_se_solapan(obb, prev):
@@ -578,8 +642,21 @@ def reparar(
                 return iter(vecinas_list)
 
         reubicado = False
+        _, _, hx, hy, ux, uy, vx, vy, _, _, _, _ = obb_actual
+        ax = obb_actual[10] - cx_actual
+        ay = obb_actual[11] - cy_actual
+        rect_predio = terreno_obj.predio_es_rectangulo
+        if rect_predio:
+            min_cx = terreno_obj.x0 + ax - 1e-7
+            max_cx = terreno_obj.xmax - ax + 1e-7
+            min_cy = terreno_obj.y0 + ay - 1e-7
+            max_cy = terreno_obj.ymax - ay + 1e-7
+
         for key_nueva, celda_nueva in _iter_vecinas():
-            obb_nueva = crear_obb_panel(celda_nueva.x, celda_nueva.y, largo_mm, ancho_mm, phi, theta)
+            nx, ny = celda_nueva.x, celda_nueva.y
+            if rect_predio and (nx < min_cx or nx > max_cx or ny < min_cy or ny > max_cy):
+                continue
+            obb_nueva = (nx, ny, hx, hy, ux, uy, vx, vy, nx - ax, ny - ay, nx + ax, ny + ay)
             if _panel_valido_obb(
                 obb_nueva, key_nueva, largo_mm, ancho_mm, phi, theta, terreno_obj, obbs_aceptados
             ):

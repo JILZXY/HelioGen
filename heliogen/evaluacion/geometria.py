@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Sequence
 
 import numpy as np
+import shapely
 from shapely.affinity import translate
 from shapely.geometry import Point, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -76,6 +77,7 @@ class TerrenoCuadriculado:
     zona_prohibida_prep: PreparedGeometry | None = None
     predio_es_rectangulo: bool = False
     zona_prohibida_bounds: tuple[float, float, float, float] | None = None
+    zona_prohibida_partes: list[tuple[BaseGeometry, tuple[float, float, float, float], Any | None]] | None = None
     celdas_ordenadas: list[tuple[tuple[int, int], CeldaCandidata]] | None = None
     offsets_busqueda: list[tuple[int, int]] | None = None
 
@@ -230,6 +232,26 @@ def construir_terreno(escenario: dict[str, Any]) -> TerrenoCuadriculado:
 
     predio_es_rectangulo = abs(float(predio.area) - float(predio.envelope.area)) <= 1e-6
     zona_prohibida_bounds = tuple(float(v) for v in zona_prohibida.bounds) if not zona_prohibida.is_empty else None
+    zona_prohibida_partes: list[tuple[BaseGeometry, tuple[float, float, float, float], OBBPanel | None]] = []
+    for gp in geoms_prohibidas:
+        if gp.is_empty:
+            continue
+        gb = tuple(float(v) for v in gp.bounds)
+        obb_p: OBBPanel | None = None
+        if abs(float(gp.area) - float(gp.envelope.area)) <= 1e-6:
+            minx_p, miny_p, maxx_p, maxy_p = gb
+            w_m = maxx_p - minx_p
+            h_m = maxy_p - miny_p
+            if w_m > 0 and h_m > 0:
+                obb_p = crear_obb_panel(
+                    (minx_p + maxx_p) * 0.5,
+                    (miny_p + maxy_p) * 0.5,
+                    h_m * 1000.0,
+                    w_m * 1000.0,
+                    0.0,
+                    0.0,
+                )
+        zona_prohibida_partes.append((gp, gb, obb_p))
 
     return TerrenoCuadriculado(
         lat0=lat0,
@@ -254,6 +276,7 @@ def construir_terreno(escenario: dict[str, Any]) -> TerrenoCuadriculado:
         zona_prohibida_prep=prep(zona_prohibida) if not zona_prohibida.is_empty else None,
         predio_es_rectangulo=predio_es_rectangulo,
         zona_prohibida_bounds=zona_prohibida_bounds,
+        zona_prohibida_partes=zona_prohibida_partes,
         celdas_ordenadas=celdas_ordenadas,
         offsets_busqueda=offsets_busqueda,
     )
@@ -457,11 +480,41 @@ def _bounds_se_cruzan(b1: tuple[float, float, float, float], b2: tuple[float, fl
     return not (b1[2] <= b2[0] or b2[2] <= b1[0] or b1[3] <= b2[1] or b2[3] <= b1[1])
 
 
+def indice_sombras_vectorizado(
+    sombras_precalculadas: Sequence[BaseGeometry | None],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Deduplica geometrías de sombra por identidad y extrae sus bounding boxes para filtrado NumPy."""
+    n_horas = len(sombras_precalculadas)
+    mapa_hora = np.full(n_horas, -1, dtype=np.int32)
+    idx_por_id: dict[int, int] = {}
+    unicas: list[BaseGeometry] = []
+    bounds_list: list[tuple[float, float, float, float]] = []
+
+    for t, g in enumerate(sombras_precalculadas):
+        if g is None or g.is_empty:
+            continue
+        gid = id(g)
+        idx = idx_por_id.get(gid)
+        if idx is None:
+            idx = len(unicas)
+            idx_por_id[gid] = idx
+            unicas.append(g)
+            bounds_list.append(g.bounds)
+        mapa_hora[t] = idx
+
+    geoms_arr = np.empty(len(unicas), dtype=object)
+    if unicas:
+        geoms_arr[:] = unicas
+    bounds_arr = np.asarray(bounds_list, dtype=float) if bounds_list else np.empty((0, 4), dtype=float)
+    return geoms_arr, bounds_arr, mapa_hora
+
+
 def sombreado(
     panel: BaseGeometry,
     obstaculos: Sequence[ObstaculoLocal],
     sol: tuple[np.ndarray, np.ndarray] | dict[str, np.ndarray],
     sombras_precalculadas: Sequence[BaseGeometry | None] | None = None,
+    sombras_vec: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
 ) -> np.ndarray:
     """Calcula la serie horaria s_i,t ∈ [0, 1] de fracción de radiación bloqueada sobre el panel."""
     if isinstance(sol, dict):
@@ -476,22 +529,131 @@ def sombreado(
     if panel.is_empty or panel.area <= 0 or not obstaculos:
         return fracciones
 
+    panel_area = float(panel.area)
+    if sombras_vec is not None:
+        geoms_unicas, bounds_unicas, mapa_hora = sombras_vec
+        if len(geoms_unicas) == 0:
+            return fracciones
+        minx, miny, maxx, maxy = panel.bounds
+        mascara = (
+            (bounds_unicas[:, 2] > minx)
+            & (bounds_unicas[:, 0] < maxx)
+            & (bounds_unicas[:, 3] > miny)
+            & (bounds_unicas[:, 1] < maxy)
+        )
+        if not np.any(mascara):
+            return fracciones
+        shapely.prepare(panel)
+        candidatas = geoms_unicas[mascara]
+        hay_interseccion = shapely.intersects(panel, candidatas)
+        if not np.any(hay_interseccion):
+            return fracciones
+        candidatas_hit = candidatas[hay_interseccion]
+        cubierto_total = shapely.covered_by(panel, candidatas_hit)
+        fracs_hit = np.zeros(len(candidatas_hit), dtype=float)
+        if np.any(cubierto_total):
+            fracs_hit[cubierto_total] = 1.0
+        parciales = ~cubierto_total
+        if np.any(parciales):
+            areas = shapely.area(shapely.intersection(panel, candidatas_hit[parciales]))
+            fracs_hit[parciales] = np.clip(areas / panel_area, 0.0, 1.0)
+        fracs_mascara = np.zeros(len(candidatas), dtype=float)
+        fracs_mascara[hay_interseccion] = fracs_hit
+        fracs_unicas = np.zeros(len(geoms_unicas), dtype=float)
+        fracs_unicas[mascara] = fracs_mascara
+        horas_activas = mapa_hora >= 0
+        fracciones[horas_activas] = fracs_unicas[mapa_hora[horas_activas]]
+        return fracciones
+
     sombras = (
         sombras_precalculadas
         if sombras_precalculadas is not None
         else precalcular_sombras_obstaculos(obstaculos, az, elev)
     )
-    panel_area = float(panel.area)
     panel_bounds = panel.bounds
+    prev_sombra = None
+    prev_frac = 0.0
 
     for t in range(n_horas):
         sombra_t = sombras[t]
         if sombra_t is None or sombra_t.is_empty:
             continue
+        if sombra_t is prev_sombra:
+            fracciones[t] = prev_frac
+            continue
+        prev_sombra = sombra_t
         if not _bounds_se_cruzan(panel_bounds, sombra_t.bounds):
+            prev_frac = 0.0
             continue
         area_bloqueada = panel.intersection(sombra_t).area
-        if area_bloqueada > 0:
-            fracciones[t] = min(1.0, max(0.0, area_bloqueada / panel_area))
+        prev_frac = min(1.0, max(0.0, area_bloqueada / panel_area)) if area_bloqueada > 0 else 0.0
+        fracciones[t] = prev_frac
 
+    return fracciones
+
+
+def sombreado_panel_rotado(
+    centro_x: float,
+    centro_y: float,
+    largo_mm: float,
+    ancho_mm: float,
+    azimut_deg: float,
+    inclinacion_deg: float,
+    sombras_vec: tuple[np.ndarray, np.ndarray, np.ndarray],
+    cache_rot: dict[float, tuple[np.ndarray, np.ndarray, float, float]],
+) -> np.ndarray:
+    """Calcula s_i,t rotando sombras por azimut mod 90° y recortando con clip_by_rect en C."""
+    geoms_unicas, _, mapa_hora = sombras_vec
+    fracciones = np.zeros(len(mapa_hora), dtype=float)
+    if len(geoms_unicas) == 0:
+        return fracciones
+
+    largo_proy = max((float(largo_mm) / 1000.0) * max(0.0, math.cos(math.radians(float(inclinacion_deg)))), 1e-6)
+    hx = largo_proy * 0.5
+    hy = (float(ancho_mm) / 1000.0) * 0.5
+    panel_area = 4.0 * hx * hy
+    if panel_area <= 0:
+        return fracciones
+
+    ang_base = float(azimut_deg) % 90.0
+    entry = cache_rot.get(ang_base)
+    if entry is None:
+        rad = math.radians(ang_base)
+        c = math.cos(rad)
+        s = math.sin(rad)
+
+        def _rot(coords: np.ndarray) -> np.ndarray:
+            out = np.empty_like(coords)
+            out[:, 0] = coords[:, 0] * c - coords[:, 1] * s
+            out[:, 1] = coords[:, 0] * s + coords[:, 1] * c
+            return out
+
+        rot = shapely.transform(geoms_unicas, _rot)
+        rb = shapely.bounds(rot)
+        entry = (rot, rb, c, s)
+        cache_rot[ang_base] = entry
+    else:
+        rot, rb, c, s = entry
+
+    rx = float(centro_x) * c - float(centro_y) * s
+    ry = float(centro_x) * s + float(centro_y) * c
+    if (float(azimut_deg) % 180.0) < 90.0:
+        xmin, ymin, xmax, ymax = rx - hy, ry - hx, rx + hy, ry + hx
+    else:
+        xmin, ymin, xmax, ymax = rx - hx, ry - hy, rx + hx, ry + hy
+
+    mascara = (rb[:, 2] > xmin) & (rb[:, 0] < xmax) & (rb[:, 3] > ymin) & (rb[:, 1] < ymax)
+    if not np.any(mascara):
+        return fracciones
+
+    try:
+        areas = shapely.area(shapely.clip_by_rect(rot[mascara], xmin, ymin, xmax, ymax))
+    except Exception:
+        panel = huella_panel(centro_x, centro_y, largo_mm, ancho_mm, azimut_deg, inclinacion_deg)
+        areas = shapely.area(shapely.intersection(panel, geoms_unicas[mascara]))
+
+    fracs_unicas = np.zeros(len(geoms_unicas), dtype=float)
+    fracs_unicas[mascara] = np.clip(areas / panel_area, 0.0, 1.0)
+    horas_activas = mapa_hora >= 0
+    fracciones[horas_activas] = fracs_unicas[mapa_hora[horas_activas]]
     return fracciones

@@ -151,7 +151,7 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
     } else if (!escenarioActivoId && !esNuevo) {
       setMapa(null);
     }
-  }, [escenarioActivoId]);
+  }, [escenarioActivoId, esNuevo]);
 
   const iniciarNuevoEscenario = () => {
     setEsNuevo(true);
@@ -927,7 +927,7 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
                           onClick={() => quitarObstaculo(idx)}
                           className="px-3 py-2 text-sm text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg font-medium"
                         >
-                          Quitar
+                          Quitar obstáculo
                         </button>
                       </div>
                     </div>

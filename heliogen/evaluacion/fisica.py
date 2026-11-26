@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import calendar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import pvlib
 
-from .geometria import TerrenoCuadriculado, construir_terreno, precalcular_sombras_obstaculos
+from .geometria import (
+    TerrenoCuadriculado,
+    construir_terreno,
+    indice_sombras_vectorizado,
+    precalcular_sombras_obstaculos,
+)
 
 
 @dataclass
@@ -31,6 +36,13 @@ class TablaIrradiancia:
     solar_azimuth: np.ndarray
     solar_elevation: np.ndarray
     sombras_precalculadas: list[Any]
+    sombras_vec: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
+    cache_sombreado: dict[tuple[float, float, float, float, float, float], np.ndarray] = field(
+        default_factory=dict
+    )
+    cache_sombras_rotadas: dict[float, tuple[np.ndarray, np.ndarray, float, float]] = field(
+        default_factory=dict
+    )
 
 
 def _extraer_valor_horario(registro: dict[str, Any], claves: tuple[str, ...]) -> float | None:
@@ -189,6 +201,7 @@ def irradiancia_plano(
         sol_el_np,
         paso_horas=paso_sombreado,
     )
+    sombras_vec = indice_sombras_vectorizado(sombras)
 
     return TablaIrradiancia(
         azimuts_deg=azimuts,
@@ -205,4 +218,5 @@ def irradiancia_plano(
         solar_azimuth=sol_az_np,
         solar_elevation=sol_el_np,
         sombras_precalculadas=sombras,
+        sombras_vec=sombras_vec,
     )

@@ -95,7 +95,14 @@ export const TablaComparativaPareto: React.FC<TablaComparativaParetoProps> = ({
                     seleccionada ? "bg-sky-50 font-semibold" : "hover:bg-slate-50"
                   }`}
                 >
-                  <td className="py-2.5 pr-3">{indiceOriginal + 1}</td>
+                  <td className="py-2.5 pr-3 whitespace-nowrap">
+                    {indiceOriginal + 1}
+                    {seleccionada && (
+                      <span className="ml-1.5 px-1.5 py-0.5 text-[11px] rounded bg-sky-700 text-white font-medium">
+                        Seleccionada
+                      </span>
+                    )}
+                  </td>
                   <td className="py-2.5 pr-3">
                     ${sol.C.toLocaleString("es-MX", { maximumFractionDigits: 2 })}
                   </td>

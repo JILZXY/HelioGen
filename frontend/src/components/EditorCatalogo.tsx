@@ -216,7 +216,7 @@ export const EditorCatalogo: React.FC<EditorCatalogoProps> = ({
                           onClick={() => void eliminarModelo(m.id)}
                           className="px-2.5 py-1 bg-red-700 text-white rounded font-semibold"
                         >
-                          Confirmar
+                          Confirmar eliminación
                         </button>
                         <button
                           type="button"

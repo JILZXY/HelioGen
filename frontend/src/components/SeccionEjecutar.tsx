@@ -151,16 +151,22 @@ export const SeccionEjecutar: React.FC<SeccionEjecutarProps> = ({
           <button
             type="button"
             onClick={() => void lanzar()}
-            disabled={lanzando || ejecucionActual?.estado === "ejecutando"}
-            className="px-6 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-semibold rounded-lg disabled:opacity-60"
+            disabled={lanzando || ejecucionActual?.estado === "ejecutando" || !escenario.tiene_serie}
+            className="px-6 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-semibold rounded-lg disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {lanzando
               ? "Iniciando..."
               : ejecucionActual?.estado === "ejecutando"
               ? "Ejecutando..."
-              : "Ejecutar"}
+              : "Ejecutar optimización (NSGA-II)"}
           </button>
         </div>
+
+        {!escenario.tiene_serie && (
+          <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg text-sm text-amber-900 font-medium">
+            Falta la serie meteorológica de este escenario: ve a la sección «Escenario» para descargarla de NASA POWER (requiere internet) o cargarla localmente antes de ejecutar.
+          </div>
+        )}
 
         {error && (
           <div className="p-4 bg-red-50 border border-red-300 rounded-lg text-red-900 font-medium">
