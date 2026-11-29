@@ -6,7 +6,7 @@ import copy
 import json
 import os
 import socket
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -43,6 +43,13 @@ from heliogen.datos.catalogo import (
 from heliogen.datos.escenarios import DIR_ESCENARIOS_POR_DEFECTO
 from heliogen.evaluacion import construir_terreno, latlon_a_local
 from heliogen.evolutivo import cargar_parametros_nsga2
+from heliogen.servicios.generador_escenario_ia import (
+    MODELO_GEMINI,
+    ErrorGeneradorEscenario,
+    buscar_ubicaciones,
+    generar_borrador_escenario,
+    obtener_clave_gemini,
+)
 
 from .gestor_ejecuciones import GestorEjecuciones
 
@@ -170,6 +177,79 @@ def crear_app(
         valores = dotenv_values(archivo, encoding="utf-8-sig") if archivo.is_file() else {}
         clave = os.environ.get("SHADEMAP_API_KEY", valores.get("SHADEMAP_API_KEY") or "").strip()
         return JSONResponse({"shademap_api_key": clave}, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/configuracion/generador-escenarios")
+    def api_configuracion_generador_escenarios() -> JSONResponse:
+        # Informa solo si hay una clave; nunca devuelve GEMINI_API_KEY al cliente.
+        return JSONResponse(
+            {
+                "gemini_disponible": bool(obtener_clave_gemini()),
+                "modelo": os.environ.get("GEMINI_MODEL", MODELO_GEMINI),
+                "busqueda": "OpenStreetMap Nominatim",
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/ubicaciones/buscar")
+    def api_buscar_ubicaciones(q: str = Query(min_length=3, max_length=180)) -> list[dict[str, Any]]:
+        try:
+            return buscar_ubicaciones(q)
+        except ErrorGeneradorEscenario as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.post("/api/escenarios/generar-ia")
+    def api_generar_escenario_ia(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        if not obtener_clave_gemini():
+            raise HTTPException(
+                status_code=503,
+                detail="Falta GEMINI_API_KEY en el archivo .env. Agrégala y reinicia el servicio.",
+            )
+        try:
+            place_id = str(payload.get("place_id") or "").strip()
+            tipo_sitio = str(payload.get("tipo_sitio") or "").strip()
+            if not place_id:
+                raise ErrorGeneradorEscenario("Busca y selecciona una ubicación antes de generar el escenario.")
+            if len(tipo_sitio) < 2 or len(tipo_sitio) > 80:
+                raise ErrorGeneradorEscenario("Selecciona el tipo de instalación para estimar la demanda.")
+
+            def numero(campo: str, defecto: float, minimo: float, maximo: float) -> float:
+                try:
+                    valor = float(payload.get(campo, defecto))
+                except (TypeError, ValueError) as exc:
+                    raise ErrorGeneradorEscenario(f"El campo {campo} debe ser numérico.") from exc
+                if not (minimo <= valor <= maximo):
+                    raise ErrorGeneradorEscenario(f"El campo {campo} debe estar entre {minimo:g} y {maximo:g}.")
+                return valor
+
+            anio = int(numero("anio", 2025, 1981, date.today().year))
+            largo_m = numero("largo_m", 12, 2, 500)
+            ancho_m = numero("ancho_m", 9, 2, 500)
+            demanda = payload.get("demanda_diaria_kwh_dia")
+            demanda_usuario = None if demanda in (None, "") else numero("demanda_diaria_kwh_dia", 0, 0.1, 10_000)
+            base = json.loads(ruta_base.read_text(encoding="utf-8")) if ruta_base.is_file() else {}
+            borrador = generar_borrador_escenario(
+                place_id=place_id,
+                tipo_sitio=tipo_sitio,
+                anio=anio,
+                largo_m=largo_m,
+                ancho_m=ancho_m,
+                demanda_usuario=demanda_usuario,
+                reglas_costo_base=base.get("reglas_costo_estimadas") or [],
+            )
+            identificador = borrador["escenario"]["escenario"]["id"]
+            base_id = identificador
+            sufijo = 2
+            while (dir_esc / identificador / "escenario.json").exists():
+                identificador = f"{base_id}-{sufijo}"
+                sufijo += 1
+            borrador["escenario"]["escenario"]["id"] = identificador
+            return borrador
+        except ErrorGeneradorEscenario as exc:
+            mensaje = str(exc)
+            codigo = 503 if "GEMINI_API_KEY" in mensaje else 502
+            raise HTTPException(status_code=codigo, detail=mensaje) from exc
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/api/estado")
     def obtener_estado() -> dict[str, Any]:
