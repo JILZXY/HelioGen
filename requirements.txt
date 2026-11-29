@@ -7,4 +7,6 @@ shapely
 pymoo
 matplotlib
 requests
+python-dotenv
+tzdata
 pytest

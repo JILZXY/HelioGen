@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import socket
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,6 +14,7 @@ from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from dotenv import dotenv_values
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 
@@ -160,6 +162,14 @@ def crear_app(
     @app.exception_handler(ValueError)
     async def _manejar_valor_invalido(_request: Any, exc: ValueError) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+    @app.get("/api/configuracion/mapa")
+    def api_configuracion_mapa() -> JSONResponse:
+        # Es una clave de SDK público: se entrega al navegador, nunca se registra.
+        archivo = Path(__file__).resolve().parents[2] / ".env"
+        valores = dotenv_values(archivo, encoding="utf-8-sig") if archivo.is_file() else {}
+        clave = os.environ.get("SHADEMAP_API_KEY", valores.get("SHADEMAP_API_KEY") or "").strip()
+        return JSONResponse({"shademap_api_key": clave}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/estado")
     def obtener_estado() -> dict[str, Any]:
@@ -335,6 +345,7 @@ def crear_app(
                 "longitud": esc["sitio"].get("longitud"),
                 "lat0": terreno.lat0,
                 "lon0": terreno.lon0,
+                "zona_horaria": esc["sitio"].get("zona_horaria", "America/Mexico_City"),
             },
             "celda_m": terreno.celda_m,
             "n_columnas": terreno.n_columnas,
