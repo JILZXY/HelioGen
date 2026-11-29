@@ -32,6 +32,7 @@ export interface ModeloPanel {
 
 export interface EscenarioMeta {
   id: string;
+  nombre?: string;
   sitio_id: string | null;
   anio: number | null;
   N_max?: number | null;
@@ -111,6 +112,42 @@ export interface Escenario {
   fecha_descarga_serie?: string | null;
   tiene_mapa_guardado?: boolean;
   fecha_descarga_mapa?: string | null;
+  nota?: string;
+  generacion_ia?: {
+    proveedor: string;
+    modelo: string;
+    fecha: string;
+    supuestos: string[];
+    advertencias: string[];
+  };
+}
+
+export interface UbicacionCandidata {
+  place_id: string;
+  nombre: string;
+  direccion: string;
+  latitud: number;
+  longitud: number;
+  categoria: string;
+  tipo: string;
+  pais: string;
+  codigo_pais: string;
+  poligono_latlon: number[][] | null;
+}
+
+export interface SolicitudGenerarEscenarioIA {
+  place_id: string;
+  tipo_sitio: string;
+  anio: number;
+  largo_m: number;
+  ancho_m: number;
+  demanda_diaria_kwh_dia: number | null;
+}
+
+export interface RespuestaGenerarEscenarioIA {
+  escenario: Escenario;
+  advertencias: string[];
+  modelo: string;
 }
 
 export interface MapaZona {
@@ -166,6 +203,7 @@ export interface MapaEscenario {
     longitud: number;
     lat0: number;
     lon0: number;
+    zona_horaria?: string;
   };
   celda_m: number;
   n_columnas: number;

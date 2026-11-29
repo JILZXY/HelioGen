@@ -59,6 +59,13 @@ def validar_escenario(
     if not isinstance(meta, dict):
         raise ErrorIntegridadDatos("Falta el bloque 'escenario' con su 'id' y parámetros.")
     _validar_id_escenario(meta.get("id"))
+    if "nombre" in meta:
+        nombre = meta["nombre"]
+        if not _es_texto_valido(nombre):
+            raise ErrorIntegridadDatos("El nombre visible del escenario no puede estar vacío.")
+        if len(nombre.strip()) > 100:
+            raise ErrorIntegridadDatos("El nombre visible del escenario no puede superar 100 caracteres.")
+        meta["nombre"] = nombre.strip()
 
     para_validar = copy.deepcopy(escenario_norm)
     if "catalogo" not in para_validar and "modelo_panel" not in para_validar:

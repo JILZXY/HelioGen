@@ -172,9 +172,24 @@ class TestApiHelioGen(unittest.TestCase):
         self.assertEqual(resp_post.status_code, 201)
         self.assertEqual(resp_post.json()["escenario"]["id"], "esc-valido")
 
+        resp_nombre = self.client.put(
+            "/api/escenarios/esc-valido",
+            json={"escenario": {**valido["escenario"], "nombre": "Prueba de nombre editable"}},
+        )
+        self.assertEqual(resp_nombre.status_code, 200)
+        self.assertEqual(resp_nombre.json()["escenario"]["nombre"], "Prueba de nombre editable")
+        self.assertTrue((self.dir_escenarios / "esc-valido" / "escenario.json").is_file())
+
+        resp_nombre_vacio = self.client.put(
+            "/api/escenarios/esc-valido",
+            json={"escenario": {**valido["escenario"], "nombre": "   "}},
+        )
+        self.assertEqual(resp_nombre_vacio.status_code, 422)
+
         resp_lista = self.client.get("/api/escenarios")
         self.assertEqual(resp_lista.status_code, 200)
         self.assertEqual(len(resp_lista.json()), 1)
+        self.assertEqual(resp_lista.json()[0]["escenario"]["nombre"], "Prueba de nombre editable")
         self.assertFalse(resp_lista.json()[0]["tiene_serie"])
 
         resp_get = self.client.get("/api/escenarios/esc-valido")
