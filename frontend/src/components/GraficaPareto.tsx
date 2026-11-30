@@ -1,16 +1,7 @@
-import React from "react";
-import {
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Scatter,
-  ScatterChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-  ZAxis,
-} from "recharts";
+﻿import React, { useMemo } from "react";
+import type { EChartsOption } from "echarts";
 import type { ConfiguracionPareto } from "../types";
+import { GraficaInteractiva } from "./GraficaInteractiva";
 
 interface GraficaParetoProps {
   frente: ConfiguracionPareto[];
@@ -18,21 +9,22 @@ interface GraficaParetoProps {
   onSeleccionar: (indice: number) => void;
 }
 
-interface PuntoPareto {
-  indice: number;
-  C: number;
-  E: number;
-  A: number;
-  N: number;
-  R_peor: number;
-}
+const PALETA = {
+  amarillo: "#EEC643",
+  electrico: "#0D21A1",
+  tinta: "#141414",
+  navy: "#011638",
+  gris: "#EEF0F2",
+};
+
+const MESES = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const fmt = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 });
 
 function colorPorArea(area: number, minA: number, maxA: number): string {
-  const rango = Math.max(1e-6, maxA - minA);
-  const t = Math.max(0, Math.min(1, (area - minA) / rango));
-  if (t < 0.33) return "#059669"; // menor área (verde)
-  if (t < 0.66) return "#0284c7"; // área intermedia (azul)
-  return "#d97706"; // mayor área (ámbar)
+  const t = (area - minA) / Math.max(1e-6, maxA - minA);
+  if (t < 0.33) return PALETA.amarillo;
+  if (t < 0.66) return PALETA.electrico;
+  return PALETA.navy;
 }
 
 export const GraficaPareto: React.FC<GraficaParetoProps> = ({
@@ -40,125 +32,146 @@ export const GraficaPareto: React.FC<GraficaParetoProps> = ({
   indiceSeleccionado,
   onSeleccionar,
 }) => {
-  if (frente.length === 0) {
-    return null;
-  }
-
-  const areas = frente.map((s) => s.A);
+  const areas = frente.map((sol) => sol.A);
   const minA = Math.min(...areas);
   const maxA = Math.max(...areas);
 
-  const datos: PuntoPareto[] = frente.map((s, idx) => ({
-    indice: idx,
-    C: Number(s.C.toFixed(2)),
-    E: Number(s.E.toFixed(2)),
-    A: Number(s.A.toFixed(2)),
-    N: s.N,
-    R_peor: Number(s.R_peor.toFixed(3)),
-  }));
+  const option = useMemo<EChartsOption>(() => {
+    const datos = frente.map((sol, indice) => ({
+      value: [sol.C, sol.E, sol.A, indice, sol.N, sol.R_peor, sol.mes_peor],
+      itemStyle: {
+        color: colorPorArea(sol.A, minA, maxA),
+        borderColor: indice === indiceSeleccionado ? PALETA.tinta : "#FFFFFF",
+        borderWidth: indice === indiceSeleccionado ? 3 : 1.5,
+        shadowBlur: indice === indiceSeleccionado ? 10 : 0,
+        shadowColor: "rgba(13, 33, 161, 0.28)",
+      },
+    }));
+
+    return {
+      animationDuration: 450,
+      animationDurationUpdate: 350,
+      animationEasingUpdate: "cubicOut",
+      grid: { left: 70, right: 18, top: 48, bottom: 77 },
+      toolbox: {
+        show: true,
+        right: 4,
+        top: 0,
+        itemSize: 15,
+        iconStyle: { borderColor: PALETA.navy },
+        emphasis: { iconStyle: { borderColor: PALETA.electrico } },
+        feature: {
+          dataZoom: { yAxisIndex: "none", title: { zoom: "Acercar", back: "Restablecer zoom" } },
+          restore: { title: "Restablecer" },
+          saveAsImage: { title: "Descargar gráfica", name: "frente-de-pareto" },
+        },
+      },
+      tooltip: {
+        trigger: "item",
+        confine: true,
+        backgroundColor: "#FFFFFF",
+        borderColor: "#D8DCE2",
+        textStyle: { color: PALETA.tinta, fontFamily: "Montserrat", fontSize: 12 },
+        formatter: (raw) => {
+          const params = Array.isArray(raw) ? raw[0] : raw;
+          const value = (params as { value?: number[] }).value ?? [];
+          const indice = Number(value[3] ?? 0);
+          const mes = MESES[Number(value[6])] ?? "";
+          return [
+            '<div style="font-weight:700;margin-bottom:6px;color:#011638">Configuración #',
+            String(indice + 1),
+            '</div><div>Paneles: <b>',
+            String(value[4]),
+            '</b></div><div>Costo: <b>$',
+            fmt.format(Number(value[0])),
+            ' MXN</b></div><div>Producción: <b>',
+            fmt.format(Number(value[1])),
+            ' kWh/año</b></div><div>Área: <b>',
+            Number(value[2]).toFixed(2),
+            ' m²</b></div><div>Cobertura mínima: <b>',
+            Number(value[5]).toFixed(3),
+            " · ",
+            mes,
+            "</b></div>",
+          ].join("");
+        },
+      },
+      xAxis: {
+        type: "value",
+        name: "Costo total C(X) · MXN",
+        nameLocation: "middle",
+        nameGap: 34,
+        nameTextStyle: { color: PALETA.tinta, fontWeight: 600, fontSize: 12 },
+        axisLabel: { color: "#596271", formatter: (v: number) => "$" + fmt.format(v) },
+        axisLine: { lineStyle: { color: "#AEB5C0" } },
+        splitLine: { lineStyle: { color: "#E4E7EC", type: "dashed" } },
+      },
+      yAxis: {
+        type: "value",
+        name: "Producción anual E(X) · kWh/año",
+        nameLocation: "middle",
+        nameGap: 52,
+        nameTextStyle: { color: PALETA.tinta, fontWeight: 600, fontSize: 12 },
+        axisLabel: { color: "#596271", formatter: (v: number) => fmt.format(v) },
+        axisLine: { show: true, lineStyle: { color: "#AEB5C0" } },
+        splitLine: { lineStyle: { color: "#E4E7EC", type: "dashed" } },
+      },
+      dataZoom: [
+        { type: "inside", xAxisIndex: 0, yAxisIndex: 0, filterMode: "none" },
+        {
+          type: "slider",
+          xAxisIndex: 0,
+          height: 12,
+          bottom: 20,
+          borderColor: "transparent",
+          backgroundColor: "#EEF0F2",
+          fillerColor: "rgba(13, 33, 161, 0.14)",
+          handleStyle: { color: PALETA.electrico, borderColor: PALETA.electrico },
+          moveHandleStyle: { color: PALETA.navy },
+          selectedDataBackground: {
+            lineStyle: { color: PALETA.electrico },
+            areaStyle: { color: "rgba(13, 33, 161, 0.1)" },
+          },
+        },
+      ],
+      series: [
+        {
+          type: "scatter",
+          data: datos,
+          encode: { x: 0, y: 1, tooltip: [0, 1, 2, 3, 4, 5, 6] },
+          symbolSize: (value: number[]) => {
+            const t = (value[2] - minA) / Math.max(1e-6, maxA - minA);
+            return 12 + t * 12;
+          },
+          emphasis: {
+            scale: 1.25,
+            focus: "series",
+            itemStyle: { borderColor: PALETA.amarillo, borderWidth: 3, shadowBlur: 14 },
+          },
+        },
+      ],
+    };
+  }, [frente, indiceSeleccionado, minA, maxA]);
+
+  if (frente.length === 0) return null;
 
   return (
-    <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <h3 className="text-lg font-bold text-slate-900">
-            Frente de Pareto: Costo C(X) frente a Producción E(X)
-          </h3>
-          <p className="text-sm text-slate-600">
-            El tamaño y color de cada punto representan el área ocupada A(X) en m². Haz clic en un punto para inspeccionar la configuración.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3 text-xs text-slate-700">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-emerald-600" />
-            Menor área
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-sky-600" />
-            Área media
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-amber-600" />
-            Mayor área
-          </span>
-        </div>
+    <div className="h-full space-y-3">
+      <div>
+        <h3 className="text-lg font-bold text-[#141414]">Costo y producción anual</h3>
+        <p className="mt-1 text-sm text-slate-600">Cada punto es una alternativa; tamaño y tono indican el área. Desplaza para acercar.</p>
       </div>
-
-      <div className="w-full h-[340px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <ScatterChart margin={{ top: 16, right: 24, bottom: 20, left: 16 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis
-              type="number"
-              dataKey="C"
-              name="Costo C(X)"
-              unit=" MXN"
-              tick={{ fontSize: 12, fill: "#334155" }}
-              label={{
-                value: "Costo total C(X) [MXN]",
-                position: "insideBottom",
-                offset: -10,
-                fill: "#1e293b",
-                fontSize: 13,
-              }}
-            />
-            <YAxis
-              type="number"
-              dataKey="E"
-              name="Producción E(X)"
-              unit=" kWh"
-              tick={{ fontSize: 12, fill: "#334155" }}
-              label={{
-                value: "Producción anual E(X) [kWh/año]",
-                angle: -90,
-                position: "insideLeft",
-                fill: "#1e293b",
-                fontSize: 13,
-              }}
-            />
-            <ZAxis type="number" dataKey="A" range={[80, 340]} name="Área A(X)" unit=" m²" />
-            <Tooltip
-              cursor={{ strokeDasharray: "3 3" }}
-              content={({ active, payload }) => {
-                if (!active || !payload || payload.length === 0) return null;
-                const p = payload[0].payload as PuntoPareto;
-                return (
-                  <div className="bg-white border border-slate-300 rounded-lg p-3 shadow-md text-xs space-y-1 text-slate-800">
-                    <div className="font-bold text-sm">Configuración #{p.indice + 1}</div>
-                    <div>Paneles (N): {p.N}</div>
-                    <div>C(X): ${p.C.toLocaleString("es-MX")} MXN</div>
-                    <div>E(X): {p.E.toLocaleString("es-MX")} kWh/año</div>
-                    <div>A(X): {p.A} m²</div>
-                    <div>R_peor: {p.R_peor}</div>
-                  </div>
-                );
-              }}
-            />
-            <Scatter
-              data={datos}
-              onClick={(entrada: { indice?: number; payload?: PuntoPareto }) => {
-                const idx = entrada?.indice ?? entrada?.payload?.indice;
-                if (typeof idx === "number") {
-                  onSeleccionar(idx);
-                }
-              }}
-            >
-              {datos.map((p) => {
-                const seleccionado = p.indice === indiceSeleccionado;
-                return (
-                  <Cell
-                    key={`punto-${p.indice}`}
-                    fill={colorPorArea(p.A, minA, maxA)}
-                    stroke={seleccionado ? "#0f172a" : "#ffffff"}
-                    strokeWidth={seleccionado ? 3 : 1}
-                    cursor="pointer"
-                  />
-                );
-              })}
-            </Scatter>
-          </ScatterChart>
-        </ResponsiveContainer>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-slate-600" aria-label="Área ocupada por alternativa">
+        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#EEC643]" />Área menor</span>
+        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#0D21A1]" />Área media</span>
+        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#011638]" />Área mayor</span>
       </div>
-    </section>
+      <GraficaInteractiva
+        className="h-[370px] w-full"
+        option={option}
+        etiqueta="Gráfica interactiva del frente de Pareto, costo frente a producción y área"
+        onPointClick={onSeleccionar}
+      />
+    </div>
   );
 };

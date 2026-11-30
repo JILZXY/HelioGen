@@ -1,5 +1,5 @@
 # Etapa 1: compilación del frontend React + Vite + TypeScript
-FROM node:20 AS frontend-builder
+FROM node:22 AS frontend-builder
 
 WORKDIR /frontend
 
