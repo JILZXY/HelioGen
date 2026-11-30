@@ -30,18 +30,16 @@ export const DetalleConfiguracion: React.FC<DetalleConfiguracionProps> = ({
   const meses = Array.from({ length: 12 }, (_, i) => i + 1);
 
   return (
-    <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-6">
+    <section className="configuration-detail min-w-0 bg-white p-5 sm:p-7 space-y-6">
       <div>
         <h3 className="text-lg font-bold text-slate-900">
           Detalle de la configuración #{indice + 1}
         </h3>
-        <p className="text-sm text-slate-600">
-          Resumen técnico, económico, balance mensual e inventario de paneles activos.
-        </p>
+        <p className="text-sm text-slate-600">Indicadores, costos y balance mensual.</p>
       </div>
 
       {/* Indicadores clave */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="metric-grid grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
           <div className="text-xs text-slate-500">Cantidad de paneles</div>
           <div className="text-xl font-bold text-slate-900">N = {configuracion.N}</div>
@@ -70,7 +68,7 @@ export const DetalleConfiguracion: React.FC<DetalleConfiguracionProps> = ({
       </div>
 
       {/* Costo desglosado + Cobertura peor mes */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="border border-slate-200 rounded-lg p-4 space-y-2">
           <h4 className="font-bold text-slate-900">Costo desglosado (MXN)</h4>
           <dl className="divide-y divide-slate-200 text-sm">
@@ -112,7 +110,7 @@ export const DetalleConfiguracion: React.FC<DetalleConfiguracionProps> = ({
           <dl className="divide-y divide-slate-200 text-sm">
             <div className="py-1.5 flex justify-between">
               <dt className="text-slate-600">Cobertura del peor mes (R_peor)</dt>
-              <dd className="font-semibold text-emerald-800">
+              <dd className="font-semibold text-[#245f86]">
                 {configuracion.R_peor.toFixed(3)} ({NOMBRES_MESES[configuracion.mes_peor] ?? configuracion.mes_peor})
               </dd>
             </div>
@@ -167,7 +165,7 @@ export const DetalleConfiguracion: React.FC<DetalleConfiguracionProps> = ({
                 const r_m = configuracion.R_m[key] ?? 0;
                 const esPeor = m === configuracion.mes_peor;
                 return (
-                  <tr key={m} className={esPeor ? "bg-amber-50 font-semibold" : ""}>
+                  <tr key={m} className={esPeor ? "bg-[#FBF5DE] font-semibold text-[#011638]" : ""}>
                     <td className="py-1.5 pr-3">
                       {NOMBRES_MESES[m]} {esPeor ? "(peor mes)" : ""}
                     </td>

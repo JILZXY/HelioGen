@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
+import { Download } from "lucide-react";
 import { api } from "../api/client";
 import type { Ejecucion, EstadoApi, MapaEscenario, ModeloPanel } from "../types";
 import { exportarConfiguracionJSON, exportarFrenteCSV } from "../utils/exportar";
 import { DetalleConfiguracion } from "./DetalleConfiguracion";
-import { GraficaPareto } from "./GraficaPareto";
-import { GraficasEvolucion } from "./GraficasEvolucion";
 import { MapaTerreno } from "./MapaTerreno";
 import { TablaComparativaPareto } from "./TablaComparativaPareto";
+
+const GraficaPareto = lazy(() => import("./GraficaPareto").then((modulo) => ({ default: modulo.GraficaPareto })));
+const GraficasEvolucion = lazy(() => import("./GraficasEvolucion").then((modulo) => ({ default: modulo.GraficasEvolucion })));
 
 interface SeccionResultadosProps {
   escenarioActivoId: string | null;
@@ -69,24 +71,24 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
       <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm">
         <h2 className="text-xl font-bold text-slate-900">Resultados</h2>
         <p className="text-slate-600 mt-2">
-          Selecciona un escenario activo para consultar sus ejecuciones, frente de Pareto y gráficas de evolución.
+          Elige un escenario en la barra superior para consultar sus alternativas.
         </p>
       </section>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-4">
+    <div className="results-workspace space-y-5">
+      <section className="results-actions bg-white p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Resultados y frente de Pareto</h2>
+            <h2 className="text-xl font-bold text-slate-900">Alternativas de diseño</h2>
             <p className="text-sm text-slate-600">
-              Explora las soluciones no dominadas, compara sus métricas y exporta los reportes.
+              Selecciona un punto de la gráfica o una fila para ver su configuración.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-col gap-2 md:items-end">
             {ejecuciones.length > 0 && (
               <select
                 value={ejecucion?.id ?? ""}
@@ -95,7 +97,7 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
                   setIndiceConfig(0);
                   setMensajeExport(null);
                 }}
-                className="text-sm"
+                className="w-full text-sm md:min-w-[300px] md:max-w-[420px]"
               >
                 {ejecuciones.map((ej) => (
                   <option key={ej.id} value={ej.id}>
@@ -106,16 +108,16 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
             )}
 
             {ejecucion && frente.length > 0 && (
-              <>
+              <div className="flex flex-wrap gap-2 md:justify-end">
                 <button
                   type="button"
                   onClick={() => {
                     const archivo = exportarFrenteCSV(ejecucion, versionDatos);
                     setMensajeExport(`Archivo CSV descargado: ${archivo}`);
                   }}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-lg"
+                  className="whitespace-nowrap rounded-full bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-900"
                 >
-                  Exportar frente (CSV)
+                  <Download size={15} className="mr-1.5 inline" />Exportar tabla
                 </button>
                 {configActiva && (
                   <button
@@ -129,12 +131,12 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
                       );
                       setMensajeExport(`Reporte JSON descargado: ${archivo}`);
                     }}
-                    className="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold rounded-lg"
+                    className="whitespace-nowrap rounded-full bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800"
                   >
-                    Exportar configuración #{indiceConfig + 1} (JSON)
+                    <Download size={15} className="mr-1.5 inline" />Descargar configuración
                   </button>
                 )}
-              </>
+              </div>
             )}
           </div>
         </div>
@@ -163,36 +165,44 @@ export const SeccionResultados: React.FC<SeccionResultadosProps> = ({
 
       {frente.length > 0 && (
         <>
-          <GraficaPareto
-            frente={frente}
-            indiceSeleccionado={indiceConfig}
-            onSeleccionar={setIndiceConfig}
-          />
+          <section className="analytics-card overflow-hidden bg-white p-5 sm:p-7">
+            <Suspense fallback={<div className="grid min-h-[400px] place-items-center text-sm text-slate-500">Preparando gráficas…</div>}>
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:gap-0">
+                <div className="min-w-0 xl:pr-6">
+                  <GraficaPareto frente={frente} indiceSeleccionado={indiceConfig} onSeleccionar={setIndiceConfig} />
+                </div>
+                <div className="min-w-0 border-t border-[#D8DCE2] pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+                  <TablaComparativaPareto frente={frente} indiceSeleccionado={indiceConfig} onSeleccionar={setIndiceConfig} />
+                </div>
+              </div>
+            </Suspense>
+          </section>
 
-          <TablaComparativaPareto
-            frente={frente}
-            indiceSeleccionado={indiceConfig}
-            onSeleccionar={setIndiceConfig}
-          />
-
-          <DetalleConfiguracion configuracion={configActiva} indice={indiceConfig} />
+          <section className="selection-workspace p-0">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+              <div>
+                <h3 className="text-lg font-bold text-[#141414]">Configuración seleccionada</h3>
+              </div>
+              {configActiva && <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#011638]">#{indiceConfig + 1} · {configActiva.N} paneles</span>}
+            </div>
+            <div className="flex flex-col gap-3">
+              <MapaTerreno
+                mapa={mapa}
+                cargando={cargando}
+                error={error}
+                panelesActivos={configActiva?.paneles_activos ?? []}
+                catalogo={catalogo}
+                titulo={configActiva ? `Ubicación · Configuración #${indiceConfig + 1}` : "Ubicación del diseño"}
+              />
+              <DetalleConfiguracion configuracion={configActiva} indice={indiceConfig} />
+            </div>
+          </section>
         </>
       )}
 
-      <MapaTerreno
-        mapa={mapa}
-        cargando={cargando}
-        error={error}
-        panelesActivos={configActiva?.paneles_activos ?? []}
-        catalogo={catalogo}
-        titulo={
-          configActiva
-            ? `Posición en el terreno — Configuración #${indiceConfig + 1} (${configActiva.N} paneles)`
-            : "Plano del arreglo"
-        }
-      />
+      {frente.length === 0 && <MapaTerreno mapa={mapa} cargando={cargando} error={error} catalogo={catalogo} titulo="Plano del arreglo" />}
 
-      {ejecucion && <GraficasEvolucion historial={ejecucion.historial} />}
+      {ejecucion && <Suspense fallback={<div className="rounded-2xl border border-[#D8DCE2] bg-white p-6 text-sm text-slate-500">Cargando evolución…</div>}><GraficasEvolucion historial={ejecucion.historial} /></Suspense>}
     </div>
   );
 };
