@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { api } from "../api/client";
 import type { ModeloPanel } from "../types";
 
@@ -204,35 +205,43 @@ export const EditorCatalogo: React.FC<EditorCatalogoProps> = ({
                   <td className="py-2.5 text-right space-x-2 whitespace-nowrap">
                     <button
                       type="button"
+                      aria-label={`Editar modelo ${m.modelo}`}
+                      title="Editar modelo"
                       onClick={() => cargarParaEditar(m)}
-                      className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded font-medium"
+                      className="inline-grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#10243a]"
                     >
-                      Editar
+                      <Pencil size={16} />
                     </button>
                     {confirmarEliminarId === m.id ? (
                       <>
                         <button
                           type="button"
+                          aria-label="Confirmar eliminación"
+                          title="Confirmar eliminación"
                           onClick={() => void eliminarModelo(m.id)}
-                          className="px-2.5 py-1 bg-red-700 text-white rounded font-semibold"
+                          className="inline-grid h-9 w-9 place-items-center rounded-lg bg-red-700 text-white hover:bg-red-800"
                         >
-                          Confirmar eliminación
+                          <Check size={16} />
                         </button>
                         <button
                           type="button"
+                          aria-label="Cancelar eliminación"
+                          title="Cancelar"
                           onClick={() => setConfirmarEliminarId(null)}
-                          className="px-2 py-1 bg-slate-200 rounded"
+                          className="inline-grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"
                         >
-                          Cancelar
+                          <X size={16} />
                         </button>
                       </>
                     ) : (
                       <button
                         type="button"
+                        aria-label={`Eliminar modelo ${m.modelo}`}
+                        title="Eliminar modelo"
                         onClick={() => setConfirmarEliminarId(m.id)}
-                        className="px-2.5 py-1 bg-red-50 hover:bg-red-100 border border-red-300 text-red-800 rounded font-medium"
+                        className="inline-grid h-9 w-9 place-items-center rounded-lg border border-red-200 bg-white text-red-700 hover:bg-red-50"
                       >
-                        Eliminar
+                        <Trash2 size={16} />
                       </button>
                     )}
                   </td>
@@ -431,7 +440,7 @@ export const EditorCatalogo: React.FC<EditorCatalogoProps> = ({
             disabled={guardando}
             className="px-6 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-semibold rounded-lg disabled:opacity-60"
           >
-            {guardando ? "Guardando..." : editandoId ? "Guardar cambios del modelo" : "Añadir modelo al catálogo"}
+            {guardando ? "Guardando…" : editandoId ? "Guardar cambios" : <><Plus size={16} className="mr-1.5 inline" />Añadir modelo</>}
           </button>
         </div>
       </form>

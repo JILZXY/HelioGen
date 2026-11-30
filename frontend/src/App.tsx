@@ -15,7 +15,6 @@ import type {
 export default function App() {
   const [seccion, setSeccion] = useState<SeccionNavegacion>("escenario");
   const [estado, setEstado] = useState<EstadoApi | null>(null);
-  const [cargandoEstado, setCargandoEstado] = useState(false);
   const [catalogo, setCatalogo] = useState<ModeloPanel[]>([]);
   const [escenarios, setEscenarios] = useState<Escenario[]>([]);
   const [escenarioActivoId, setEscenarioActivoId] = useState<string | null>(null);
@@ -23,19 +22,15 @@ export default function App() {
   const [errorGlobal, setErrorGlobal] = useState<string | null>(null);
 
   const refrescarEstado = useCallback(async () => {
-    setCargandoEstado(true);
     try {
       const est = await api.obtenerEstado();
       setEstado(est);
-    } catch (err) {
+    } catch {
       setEstado({
         en_linea: false,
         version_datos: "Sin respuesta del servidor",
         fecha_ultima_descarga: null,
       });
-      setErrorGlobal(err instanceof Error ? err.message : "No se pudo consultar /api/estado.");
-    } finally {
-      setCargandoEstado(false);
     }
   }, []);
 
@@ -68,12 +63,27 @@ export default function App() {
   const escenarioActivo =
     escenarios.find((e) => e.escenario.id === escenarioActivoId) ?? null;
 
+  const encabezados: Record<SeccionNavegacion, { titulo: string; descripcion: string }> = {
+    escenario: {
+      titulo: "Configura tu escenario",
+      descripcion: "Ubicación, terreno y demanda del proyecto.",
+    },
+    catalogo: {
+      titulo: "Catálogo de paneles",
+      descripcion: "Administra potencia, dimensiones y costo de los módulos.",
+    },
+    ejecutar: {
+      titulo: "Ejecuta la optimización",
+      descripcion: "Genera diseños que equilibran energía, costo y espacio.",
+    },
+    resultados: {
+      titulo: "Explora los resultados",
+      descripcion: "Compara alternativas y revisa su ubicación en el plano.",
+    },
+  };
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100">
+    <div className="app-shell min-h-screen text-[#141414]">
       <BarraSuperior
-        estado={estado}
-        cargandoEstado={cargandoEstado}
-        onRecargarEstado={() => void refrescarEstado()}
         escenarios={escenarios}
         escenarioActivoId={escenarioActivoId}
         onSeleccionarEscenario={(id) => setEscenarioActivoId(id || null)}
@@ -81,15 +91,27 @@ export default function App() {
         onCambiarSeccion={setSeccion}
       />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="app-main min-w-0">
+        <div className="page-heading mx-auto mb-7 w-full max-w-[1600px]">
+          <div>
+            <h2 className="page-title text-slate-950">
+              {encabezados[seccion].titulo}
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
+              {encabezados[seccion].descripcion}
+            </p>
+          </div>
+        </div>
+
+        <div className="mx-auto grid w-full max-w-[1600px] grid-cols-12 gap-5">
         {errorGlobal && (
-          <div className="p-4 bg-red-50 border border-red-300 rounded-xl text-red-900 font-medium">
+          <div role="alert" className="col-span-12 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-900">
             {errorGlobal}
           </div>
         )}
 
         {seccion === "escenario" && (
-          <EditorEscenario
+          <div className="col-span-12"><EditorEscenario
             escenarios={escenarios}
             escenarioActivoId={escenarioActivoId}
             catalogo={catalogo}
@@ -98,35 +120,36 @@ export default function App() {
             onRefrescarEscenarios={refrescarEscenarios}
             onRefrescarEstado={refrescarEstado}
             onRefrescarCatalogo={refrescarCatalogo}
-          />
+          /></div>
         )}
 
         {seccion === "catalogo" && (
-          <EditorCatalogo
+          <div className="col-span-12"><EditorCatalogo
             catalogo={catalogo}
             onRefrescarCatalogo={refrescarCatalogo}
-          />
+          /></div>
         )}
 
         {seccion === "ejecutar" && (
-          <SeccionEjecutar
+          <div className="col-span-12"><SeccionEjecutar
             escenario={escenarioActivo}
             estadoApi={estado}
             onEjecucionLista={(execId) => {
               setEjecucionSeleccionadaId(execId);
               setSeccion("resultados");
             }}
-          />
+          /></div>
         )}
 
         {seccion === "resultados" && (
-          <SeccionResultados
+          <div className="col-span-12"><SeccionResultados
             escenarioActivoId={escenarioActivoId}
             ejecucionSeleccionadaId={ejecucionSeleccionadaId}
             catalogo={catalogo}
             estadoApi={estado}
-          />
+          /></div>
         )}
+        </div>
       </main>
     </div>
   );

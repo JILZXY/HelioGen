@@ -44,9 +44,9 @@ export const SeccionEjecutar: React.FC<SeccionEjecutarProps> = ({
   if (!escenario) {
     return (
       <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-900">Ejecutar optimización NSGA-II</h2>
+        <h2 className="text-xl font-bold text-slate-900">Preparar optimización</h2>
         <p className="text-slate-600 mt-2">
-          Selecciona un escenario activo en la barra superior para lanzar la optimización.
+          Elige un escenario en la barra superior para definir la corrida.
         </p>
       </section>
     );
@@ -87,7 +87,7 @@ export const SeccionEjecutar: React.FC<SeccionEjecutarProps> = ({
     <div className="space-y-6">
       <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-5">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Ejecutar optimización NSGA-II</h2>
+          <h2 className="text-xl font-bold text-slate-900">Configura la corrida</h2>
           <p className="text-sm text-slate-700 mt-1">
             Escenario activo: <span className="font-semibold">{escenario.escenario.id}</span> ·{" "}
             Serie meteorológica:{" "}
