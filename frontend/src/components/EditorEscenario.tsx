@@ -1,14 +1,23 @@
 import React, { useEffect, useState } from "react";
+import { Check, FolderOpen, Pencil, Plus, Trash2, X } from "lucide-react";
 import { api } from "../api/client";
 import type {
   Escenario,
   MapaEscenario,
   ModeloPanel,
   Obstaculo,
+  RespuestaGenerarEscenarioIA,
   ReglaCosto,
   ZonaTerreno,
 } from "../types";
+import { GeneradorEscenarioIA } from "./GeneradorEscenarioIA";
 import { MapaTerreno } from "./MapaTerreno";
+
+const PASOS_EDITOR = [
+  { numero: 1, titulo: "Sitio", detalle: "Identificación y ubicación" },
+  { numero: 2, titulo: "Terreno", detalle: "Zonas y obstáculos" },
+  { numero: 3, titulo: "Demanda y costos", detalle: "Energía y fuentes de datos" },
+];
 
 interface EditorEscenarioProps {
   escenarios: Escenario[];
@@ -102,6 +111,8 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
   onRefrescarCatalogo,
 }) => {
   const [esNuevo, setEsNuevo] = useState(false);
+  const [generadoConIA, setGeneradoConIA] = useState(false);
+  const [pasoEditor, setPasoEditor] = useState(1);
   const [borrador, setBorrador] = useState<Escenario>(crearPlantillaEscenario);
   const [poligonosTextoZonas, setPoligonosTextoZonas] = useState<string[]>([]);
   const [poligonosTextoObs, setPoligonosTextoObs] = useState<string[]>([]);
@@ -115,13 +126,16 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
   const [mensajeError, setMensajeError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [descargandoSerie, setDescargandoSerie] = useState(false);
-  const [guardandoMapa, setGuardandoMapa] = useState(false);
   const [actualizandoDatos, setActualizandoDatos] = useState(false);
   const [incluirCatalogoActualizar, setIncluirCatalogoActualizar] = useState(false);
   const [confirmarEliminarId, setConfirmarEliminarId] = useState<string | null>(null);
+  const [renombrandoId, setRenombrandoId] = useState<string | null>(null);
+  const [nombreEditado, setNombreEditado] = useState("");
+  const [guardandoNombre, setGuardandoNombre] = useState(false);
 
   const cargarDetalleYMapa = async (id: string) => {
     setMensajeError(null);
+    setPasoEditor(1);
     setCargandoMapa(true);
     setErrorMapa(null);
     try {
@@ -155,6 +169,8 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
 
   const iniciarNuevoEscenario = () => {
     setEsNuevo(true);
+    setGeneradoConIA(false);
+    setPasoEditor(1);
     setMensajeOk(null);
     setMensajeError(null);
     setConfirmarEliminarId(null);
@@ -228,9 +244,25 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
       setGuardando(true);
       if (esNuevo) {
         await api.crearEscenario(carga);
-        setMensajeOk(`Escenario '${idEsc}' creado y validado correctamente en disco.`);
+        const seGeneroConIA = generadoConIA;
         setEsNuevo(false);
+        setGeneradoConIA(false);
+        let mensaje = `Escenario '${idEsc}' creado y validado correctamente en disco.`;
+        if (seGeneroConIA && enLinea) {
+          try {
+            const serie = await api.descargarSerie(idEsc, carga.escenario.anio);
+            mensaje += ` Serie NASA POWER ${serie.anio} guardada (${serie.total_horas} horas).`;
+          } catch (err) {
+            setMensajeError(
+              `El escenario quedó guardado, pero no se pudo descargar NASA POWER: ${err instanceof Error ? err.message : "error de conexión"}`
+            );
+          }
+        } else if (seGeneroConIA) {
+          mensaje += " La serie NASA POWER se descargará cuando haya conexión.";
+        }
+        setMensajeOk(mensaje);
         await onRefrescarEscenarios(idEsc);
+        if (seGeneroConIA) await onRefrescarEstado();
       } else {
         await api.modificarEscenario(idEsc, carga);
         setMensajeOk(`Escenario '${idEsc}' actualizado correctamente.`);
@@ -261,25 +293,6 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
       setMensajeError(err instanceof Error ? err.message : "Error al descargar la serie meteorológica.");
     } finally {
       setDescargandoSerie(false);
-    }
-  };
-
-  const guardarMapaDeZona = async () => {
-    if (!escenarioActivoId) return;
-    setMensajeOk(null);
-    setMensajeError(null);
-    setGuardandoMapa(true);
-    try {
-      const res = await api.guardarMapaZona(escenarioActivoId);
-      setMensajeOk(
-        `Mapa de esta zona guardado en disco (${res.total_teselas} teselas en zooms ${res.zooms.join(", ")}) — fuente: ${res.fuente} (${res.fecha_descarga}).`
-      );
-      await onRefrescarEscenarios(escenarioActivoId);
-      await cargarDetalleYMapa(escenarioActivoId);
-    } catch (err) {
-      setMensajeError(err instanceof Error ? err.message : "No se pudo guardar el mapa de la zona.");
-    } finally {
-      setGuardandoMapa(false);
     }
   };
 
@@ -328,6 +341,45 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
       await onRefrescarEscenarios("");
     } catch (err) {
       setMensajeError(err instanceof Error ? err.message : "Error al eliminar el escenario.");
+    }
+  };
+
+  const iniciarRenombrado = (esc: Escenario) => {
+    setRenombrandoId(esc.escenario.id);
+    setNombreEditado(esc.escenario.nombre?.trim() || esc.sitio?.nombre || esc.escenario.id);
+  };
+
+  const guardarNombreEscenario = async (esc: Escenario) => {
+    const nombre = nombreEditado.trim();
+    if (!nombre) {
+      setMensajeError("Escribe un nombre para el escenario.");
+      return;
+    }
+    if (nombre.length > 100) {
+      setMensajeError("El nombre no puede superar 100 caracteres.");
+      return;
+    }
+
+    setGuardandoNombre(true);
+    setMensajeError(null);
+    setMensajeOk(null);
+    try {
+      await api.modificarEscenario(esc.escenario.id, {
+        escenario: { ...esc.escenario, nombre },
+      });
+      if (escenarioActivoId === esc.escenario.id) {
+        setBorrador((actual) => ({
+          ...actual,
+          escenario: { ...actual.escenario, nombre },
+        }));
+      }
+      setRenombrandoId(null);
+      setMensajeOk(`Nombre del escenario actualizado a «${nombre}».`);
+      await onRefrescarEscenarios(escenarioActivoId ?? undefined);
+    } catch (err) {
+      setMensajeError(err instanceof Error ? err.message : "No se pudo renombrar el escenario.");
+    } finally {
+      setGuardandoNombre(false);
     }
   };
 
@@ -386,11 +438,31 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
     setBorrador({ ...borrador, regla_costo: [...(borrador.regla_costo ?? []), nueva] });
   };
 
+  const cargarBorradorGenerado = (respuesta: RespuestaGenerarEscenarioIA) => {
+    const escenario = respuesta.escenario;
+    const zonas = escenario.zona_terreno ?? [];
+    const obstaculos = escenario.obstaculo ?? [];
+    setEsNuevo(true);
+    setGeneradoConIA(true);
+    setPasoEditor(1);
+    setMapa(null);
+    setErrorMapa(null);
+    setUsarLatLonZonas(true);
+    setBorrador(escenario);
+    setPoligonosTextoZonas(zonas.map((zona) => formatearPoligono(zona.poligono_latlon)));
+    setPoligonosTextoObs(obstaculos.map((obstaculo) => formatearPoligono(obstaculo.poligono_latlon)));
+    setMensajeError(null);
+    setMensajeOk(`Borrador generado con ${respuesta.modelo}. Revísalo y ajusta el área, los obstáculos, la demanda y los costos antes de guardarlo.`);
+  };
+
   const sitio = borrador.sitio ?? crearPlantillaEscenario().sitio!;
   const demanda = borrador.perfil_demanda ?? crearPlantillaEscenario().perfil_demanda!;
+  const escenarioActivo = escenarios.find((esc) => esc.escenario.id === escenarioActivoId);
 
   return (
     <div className="space-y-6">
+      <GeneradorEscenarioIA onEscenarioGenerado={cargarBorradorGenerado} />
+
       {/* Tarjeta de escenarios guardados */}
       <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -405,7 +477,7 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
             onClick={iniciarNuevoEscenario}
             className="px-4 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-semibold rounded-lg"
           >
-            Nuevo escenario
+            <Plus size={16} className="mr-1.5 inline" />Nuevo escenario
           </button>
         </div>
 
@@ -430,8 +502,34 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
                   const id = esc.escenario.id;
                   const activo = !esNuevo && escenarioActivoId === id;
                   return (
-                    <tr key={id} className={activo ? "bg-sky-50" : ""}>
-                      <td className="py-2.5 pr-4 font-semibold text-slate-900">{id}</td>
+                    <tr key={id} className={activo ? "bg-[#f0f6fa]" : ""}>
+                      <td className="py-2.5 pr-4">
+                        {renombrandoId === id ? (
+                          <input
+                            autoFocus
+                            aria-label={`Nuevo nombre para ${id}`}
+                            maxLength={100}
+                            value={nombreEditado}
+                            onChange={(event) => setNombreEditado(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                void guardarNombreEscenario(esc);
+                              } else if (event.key === "Escape") {
+                                setRenombrandoId(null);
+                              }
+                            }}
+                            className="w-full min-w-40"
+                          />
+                        ) : (
+                          <>
+                            <div className="font-semibold text-slate-900">
+                              {esc.escenario.nombre?.trim() || esc.sitio?.nombre || id}
+                            </div>
+                            <div className="text-xs text-slate-500">{id}</div>
+                          </>
+                        )}
+                      </td>
                       <td className="py-2.5 pr-4 text-slate-700">
                         {esc.sitio?.nombre || "Sin definir"}
                       </td>
@@ -440,7 +538,7 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
                       </td>
                       <td className="py-2.5 pr-4">
                         {esc.tiene_serie ? (
-                          <span className="inline-block px-2.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-medium">
+                          <span className="inline-block rounded bg-[#e8f0f5] px-2.5 py-0.5 font-medium text-[#315b75]">
                             Guardada ({esc.fecha_descarga_serie ?? "sin fecha"})
                           </span>
                         ) : (
@@ -450,40 +548,82 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
                         )}
                       </td>
                       <td className="py-2.5 text-right space-x-2 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEsNuevo(false);
-                            onSeleccionarEscenario(id);
-                          }}
-                          className="px-3 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded font-medium text-slate-800"
-                        >
-                          {activo ? "Editando" : "Abrir"}
-                        </button>
-                        {confirmarEliminarId === id ? (
+                        {renombrandoId === id ? (
                           <>
                             <button
                               type="button"
-                              onClick={() => void confirmarEliminacion(id)}
-                              className="px-3 py-1 bg-red-700 hover:bg-red-800 text-white rounded font-semibold"
+                              aria-label={`Guardar nombre del escenario ${id}`}
+                              title="Guardar nombre"
+                              disabled={guardandoNombre}
+                              onClick={() => void guardarNombreEscenario(esc)}
+                              className="inline-grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-[#10243a] hover:bg-slate-100 disabled:opacity-50"
                             >
-                              Confirmar eliminación
+                              <Check size={17} />
                             </button>
                             <button
                               type="button"
-                              onClick={() => setConfirmarEliminarId(null)}
-                              className="px-2.5 py-1 bg-slate-200 rounded text-slate-800"
+                              aria-label="Cancelar cambio de nombre"
+                              title="Cancelar"
+                              disabled={guardandoNombre}
+                              onClick={() => setRenombrandoId(null)}
+                              className="inline-grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-50"
                             >
-                              Cancelar
+                              <X size={17} />
                             </button>
                           </>
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setConfirmarEliminarId(id)}
-                            className="px-3 py-1 bg-red-50 hover:bg-red-100 border border-red-300 text-red-800 rounded font-medium"
+                            aria-label={`Cambiar nombre del escenario ${id}`}
+                            title="Cambiar nombre"
+                            onClick={() => iniciarRenombrado(esc)}
+                            className="inline-grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#10243a]"
                           >
-                            Eliminar
+                            <Pencil size={16} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={activo ? "Escenario activo" : `Abrir escenario ${id}`}
+                          title={activo ? "Escenario activo" : "Abrir escenario"}
+                          onClick={() => {
+                            setEsNuevo(false);
+                            onSeleccionarEscenario(id);
+                          }}
+                          className={`inline-grid h-9 w-9 place-items-center rounded-lg border transition ${activo ? "border-slate-200 bg-slate-100 text-[#10243a]" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#10243a]"}`}
+                        >
+                          {activo ? <Check size={17} /> : <FolderOpen size={17} />}
+                        </button>
+                        {confirmarEliminarId === id ? (
+                          <>
+                            <button
+                              type="button"
+                              aria-label="Confirmar eliminación"
+                              title="Confirmar eliminación"
+                              onClick={() => void confirmarEliminacion(id)}
+                              className="inline-grid h-9 w-9 place-items-center rounded-lg bg-red-700 text-white hover:bg-red-800"
+                            >
+                              <Check size={17} />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Cancelar eliminación"
+                              title="Cancelar"
+                              onClick={() => setConfirmarEliminarId(null)}
+                              className="inline-grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            >
+                              <X size={17} />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`Eliminar escenario ${id}`}
+                            title="Eliminar escenario"
+                            onClick={() => setConfirmarEliminarId(id)}
+                            className="inline-grid h-9 w-9 place-items-center rounded-lg border border-red-200 bg-white text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 size={16} />
                           </button>
                         )}
                       </td>
@@ -507,9 +647,93 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
         </div>
       )}
 
+      {!esNuevo && escenarioActivoId && (
+        <MapaTerreno
+          mapa={mapa}
+          cargando={cargandoMapa}
+          error={errorMapa}
+          catalogo={catalogo}
+          titulo="Vista del terreno y sus restricciones"
+        />
+      )}
+
       {(esNuevo || escenarioActivoId) && (
         <form onSubmit={guardarEscenario} className="space-y-6">
+          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#315e7b]">
+                  Configuración guiada
+                </p>
+                <h3 className="mt-1 text-lg font-bold text-slate-950">
+                  Paso {pasoEditor} de {PASOS_EDITOR.length}: {PASOS_EDITOR[pasoEditor - 1].titulo}
+                </h3>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {!esNuevo && (
+                  <span
+                    className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                      escenarioActivo?.tiene_serie
+                        ? "bg-[#e8f0f5] text-[#315b75]"
+                        : "bg-amber-50 text-amber-900"
+                    }`}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${escenarioActivo?.tiene_serie ? "bg-[#5d849d]" : "bg-amber-500"}`} />
+                    {escenarioActivo?.tiene_serie
+                      ? "Serie meteorológica lista"
+                      : "Falta la serie meteorológica"}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="grid gap-2 md:grid-cols-3">
+              {PASOS_EDITOR.map((paso) => {
+                const activa = pasoEditor === paso.numero;
+                const anterior = pasoEditor > paso.numero;
+                return (
+                  <button
+                    key={paso.numero}
+                    type="button"
+                    onClick={() => setPasoEditor(paso.numero)}
+                    aria-current={activa ? "step" : undefined}
+                    className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
+                      activa
+                        ? "border-[#0D21A1] bg-[#E8EBF4] ring-2 ring-[#E8EBF4]"
+                        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                    }`}
+                  >
+                    <span
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-xs font-bold ${
+                        activa
+                          ? "bg-[#0D21A1] text-white"
+                          : anterior
+                          ? "bg-slate-200 text-slate-700"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {`0${paso.numero}`}
+                    </span>
+                    <span>
+                      <span className={`block text-sm font-bold ${activa ? "text-[#173f5a]" : "text-slate-800"}`}>
+                        {paso.titulo}
+                      </span>
+                      <span className="block text-xs text-slate-500">{paso.detalle}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-[#4c86ad] transition-all"
+                style={{ width: `${(pasoEditor / PASOS_EDITOR.length) * 100}%` }}
+              />
+            </div>
+          </section>
+
           {/* 1. Identificación y parámetros del escenario */}
+          {pasoEditor === 1 && (
+            <div className="space-y-6">
           <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-bold text-slate-900">
               1. {esNuevo ? "Nuevo escenario" : `Parámetros del escenario (${borrador.escenario.id})`}
@@ -690,7 +914,21 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
             </div>
           </section>
 
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setPasoEditor(2)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-sky-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-sky-800"
+                >
+                  Continuar a terreno <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* 3. Terreno y zonas */}
+          {pasoEditor === 2 && (
+            <div className="space-y-6">
           <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
@@ -986,6 +1224,34 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
           </section>
 
           {/* 5. Demanda eléctrica */}
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPasoEditor(1)}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  ← Volver a sitio
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPasoEditor(3)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-sky-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-sky-800"
+                >
+                  Continuar a demanda y costos <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {pasoEditor === 3 && (
+            <div className="space-y-6">
+              <button
+                type="button"
+                onClick={() => setPasoEditor(2)}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                ← Volver a terreno y obstáculos
+              </button>
           <section className="bg-white border border-slate-300 rounded-xl p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-bold text-slate-900">5. Perfil de demanda (constante diaria)</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1174,15 +1440,6 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => void guardarMapaDeZona()}
-                    disabled={!enLinea || guardandoMapa}
-                    className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {guardandoMapa ? "Guardando mapa..." : "Guardar mapa de esta zona"}
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={() => void actualizarDatosEscenario()}
                     disabled={!enLinea || actualizandoDatos}
                     className="px-4 py-2.5 bg-indigo-700 hover:bg-indigo-800 text-white font-semibold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1208,31 +1465,19 @@ export const EditorEscenario: React.FC<EditorEscenarioProps> = ({
 
                 {!enLinea && (
                   <p className="text-amber-900 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded font-medium">
-                    Sin conexión: descargar serie, guardar mapa (zoom 17–19) y actualizar datos requieren internet. Se usan los datos locales guardados (
+                    Sin conexión: descargar la serie y actualizar datos requieren internet. La geometría del escenario sigue disponible en el mapa (
                     {escenarios.find((s) => s.escenario.id === escenarioActivoId)?.tiene_serie
                       ? `serie ${escenarios.find((s) => s.escenario.id === escenarioActivoId)?.fecha_descarga_serie ?? "guardada"}`
                       : "sin serie aún"}
-                    {" · "}
-                    {mapa?.mapa_guardado?.disponible
-                      ? `mapa OSM ${mapa.mapa_guardado.fecha_descarga ?? "guardado"}`
-                      : "mapa vectorial local"}
                     ).
                   </p>
                 )}
               </div>
             )}
           </div>
+            </div>
+          )}
         </form>
-      )}
-
-      {/* Mapa del escenario guardado */}
-      {!esNuevo && escenarioActivoId && (
-        <MapaTerreno
-          mapa={mapa}
-          cargando={cargandoMapa}
-          error={errorMapa}
-          catalogo={catalogo}
-        />
       )}
     </div>
   );

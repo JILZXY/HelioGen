@@ -4,6 +4,9 @@ import type {
   EstadoApi,
   MapaEscenario,
   ModeloPanel,
+  RespuestaGenerarEscenarioIA,
+  SolicitudGenerarEscenarioIA,
+  UbicacionCandidata,
 } from "../types";
 
 async function solicitar<T>(url: string, init?: RequestInit): Promise<T> {
@@ -35,6 +38,17 @@ async function solicitar<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   obtenerEstado: () => solicitar<EstadoApi>("/api/estado"),
+  estadoGeneradorEscenarios: () =>
+    solicitar<{ gemini_disponible: boolean; modelo: string; busqueda: string }>(
+      "/api/configuracion/generador-escenarios"
+    ),
+  buscarUbicaciones: (consulta: string) =>
+    solicitar<UbicacionCandidata[]>(`/api/ubicaciones/buscar?q=${encodeURIComponent(consulta)}`),
+  generarEscenarioIA: (solicitud: SolicitudGenerarEscenarioIA) =>
+    solicitar<RespuestaGenerarEscenarioIA>("/api/escenarios/generar-ia", {
+      method: "POST",
+      body: JSON.stringify(solicitud),
+    }),
 
   listarCatalogo: () => solicitar<ModeloPanel[]>("/api/catalogo"),
   agregarModelo: (modelo: ModeloPanel, calcularPrecioRef = false) =>
