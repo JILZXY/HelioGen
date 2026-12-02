@@ -1,0 +1,31 @@
+{
+  "id": "69813ab7c6aa",
+  "escenario_id": "clinica-dr-roberto-nettel-flores-310304398",
+  "modo": "n_variable",
+  "estado": "ejecutando",
+  "fecha_creacion": "2026-12-02T19:07:26.314818+00:00",
+  "parametros_solicitados": {},
+  "semilla": 42,
+  "frente_pareto": [],
+  "historial": [],
+  "metricas": null,
+  "error": null,
+  "fecha_inicio": "2026-12-02T19:07:26.393963+00:00",
+  "parametros_usados": {
+    "poblacion": 100,
+    "generaciones_max": 200,
+    "torneo": 3,
+    "cruce": 0.9,
+    "mutacion_gen": 0.1,
+    "mutacion_activacion": 0.05,
+    "convergencia_generaciones": 30
+  },
+  "progreso": {
+    "generacion_actual": 0,
+    "generaciones_max": 200,
+    "proporcion_factibles": 0.0,
+    "n_factibles": 0,
+    "tamano_frente": 0,
+    "porcentaje": 0.0
+  }
+}
