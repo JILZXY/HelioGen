@@ -1,0 +1,159 @@
+{
+  "escenario": {
+    "id": "prueba-rural-sonora-el-chinal",
+    "nombre": "Sonora árido · refrigeración y clima altos",
+    "sitio_id": "SITIO-SON-EL-CHINAL",
+    "anio": 2025,
+    "N_max": null,
+    "celda_m": 0.5,
+    "eta_fija": 0.85,
+    "separacion_filas_m": 0.5,
+    "pasillo_m": 0.8,
+    "moneda": "MXN",
+    "fecha_base": "2026-12-02"
+  },
+  "sitio": {
+    "id": "SITIO-SON-EL-CHINAL",
+    "nombre": "Centro de Salud Rural El Chinal, Álamos, Sonora",
+    "latitud": 26.6810001,
+    "longitud": -108.7011267,
+    "lat0": 26.6810001,
+    "lon0": -108.7011267,
+    "zona_horaria": "America/Hermosillo",
+    "albedo": 0.2,
+    "fuente": "CLUES de Salud, hoja CLUES, corte 2026-10; SRIMB000074; estrato rural, en operación. Coordenadas del registro. Catálogo: https://gobi.salud.gob.mx/Bases_Clues.html",
+    "fecha": "2026-10"
+  },
+  "zona_terreno": [
+    {
+      "id": "Z-PERM-SRIMB000074",
+      "sitio_id": "SITIO-SON-EL-CHINAL",
+      "poligono_local": [
+        [
+          -5.0,
+          -4.0
+        ],
+        [
+          5.0,
+          -4.0
+        ],
+        [
+          5.0,
+          3.0
+        ],
+        [
+          -5.0,
+          3.0
+        ]
+      ],
+      "clase": "permitida",
+      "tarifa_preparacion_MXN_m2": 80.0,
+      "fuente": "Geometría hipotética para pruebas; patio, pasillo y obstáculo no han sido levantados en campo.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "Z-PASO-SRIMB000074",
+      "sitio_id": "SITIO-SON-EL-CHINAL",
+      "poligono_local": [
+        [
+          -5.0,
+          3.0
+        ],
+        [
+          5.0,
+          3.0
+        ],
+        [
+          5.0,
+          4.0
+        ],
+        [
+          -5.0,
+          4.0
+        ]
+      ],
+      "clase": "prohibida",
+      "tarifa_preparacion_MXN_m2": null,
+      "fuente": "Franja de acceso hipotética para probar una restricción de circulación; no levantada en sitio.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "obstaculo": [
+    {
+      "id": "OBS-MEZQUITE-CHINAL",
+      "sitio_id": "SITIO-SON-EL-CHINAL",
+      "poligono_local": [
+        [
+          1.7999999999999998,
+          0.8
+        ],
+        [
+          3.8,
+          0.8
+        ],
+        [
+          3.8,
+          2.8
+        ],
+        [
+          1.7999999999999998,
+          2.8
+        ]
+      ],
+      "altura_m": 5.5,
+      "tipo": "árbol mezquite",
+      "protegido": true,
+      "clase": "prohibida",
+      "fuente": "Obstáculo hipotético (árbol mezquite) para pruebas de sombreado y ocupación; dimensiones 2.0 × 2.0 m, altura 5.5 m; no verificado en campo.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "perfil_demanda": {
+    "id": "DEM-SRIMB000074",
+    "sitio_id": "SITIO-SON-EL-CHINAL",
+    "D_dia_kWh_dia": 18.5,
+    "fuente": "Estimación teórica para prueba, no consumo medido: cadena fría para vacunas 3.0 + iluminación 1.4 + ventilación y enfriamiento 6.0 + equipo médico 3.0 + comunicaciones 1.1 + bombeo de agua 1.8 + otros y reserva 2.2 = 18.5 kWh/día. Ajustar con recibos, inventario de carga o medición del establecimiento.",
+    "fecha": "2026-12-02"
+  },
+  "regla_costo": [
+    {
+      "id": "RC-SOPORTE",
+      "concepto": "soporte",
+      "tarifa_MXN": 750.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-MONTAJE",
+      "concepto": "montaje",
+      "tarifa_MXN": 500.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-PREP",
+      "concepto": "preparacion_terreno",
+      "tarifa_MXN": 80.0,
+      "unidad": "por m2",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-FIJO",
+      "concepto": "costo_fijo",
+      "tarifa_MXN": 1200.0,
+      "unidad": "por proyecto",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "colocacion_candidata": [],
+  "serie_meteorologica": null,
+  "nota": "Ubicación real registrada en CLUES: Centro de Salud Rural El Chinal, Álamos, Sonora (Sonora; Álamos; El Chinal), SRIMB000074, coordenadas 26.6810001, -108.7011267; estrato rural y estatus en operación en el corte 2026-10. Fuente oficial: https://gobi.salud.gob.mx/Bases_Clues.html (archivo https://gobi.salud.gob.mx/historico_clues/ESTABLECIMIENTO_SALUD_202610.xlsx?v=1.1). Escenario cálido-seco con carga de refrigeración y enfriamiento elevada, planteada como prueba de estrés. La demanda, el patio, el pasillo y el obstáculo son supuestos teóricos de prueba; no representan mediciones ni levantamientos de esa unidad. La serie NASA POWER 2025 corresponde a radiación y temperatura en las coordenadas del registro, no al consumo eléctrico de la clínica."
+}

@@ -1,0 +1,159 @@
+{
+  "escenario": {
+    "id": "prueba-rural-oaxaca-barbasco",
+    "nombre": "Oaxaca tropical · sombra de arbolado",
+    "sitio_id": "SITIO-OAX-BARBASCO",
+    "anio": 2025,
+    "N_max": null,
+    "celda_m": 0.5,
+    "eta_fija": 0.85,
+    "separacion_filas_m": 0.5,
+    "pasillo_m": 0.8,
+    "moneda": "MXN",
+    "fecha_base": "2026-12-02"
+  },
+  "sitio": {
+    "id": "SITIO-OAX-BARBASCO",
+    "nombre": "Centro de Salud Rural Barbasco, Acatlán de Pérez Figueroa, Oaxaca",
+    "latitud": 18.5844,
+    "longitud": -96.5592,
+    "lat0": 18.5844,
+    "lon0": -96.5592,
+    "zona_horaria": "America/Mexico_City",
+    "albedo": 0.2,
+    "fuente": "CLUES de Salud, hoja CLUES, corte 2026-10; OCIMB000053; estrato rural, en operación. Coordenadas del registro. Catálogo: https://gobi.salud.gob.mx/Bases_Clues.html",
+    "fecha": "2026-10"
+  },
+  "zona_terreno": [
+    {
+      "id": "Z-PERM-OCIMB000053",
+      "sitio_id": "SITIO-OAX-BARBASCO",
+      "poligono_local": [
+        [
+          -4.5,
+          -3.5
+        ],
+        [
+          4.5,
+          -3.5
+        ],
+        [
+          4.5,
+          2.7
+        ],
+        [
+          -4.5,
+          2.7
+        ]
+      ],
+      "clase": "permitida",
+      "tarifa_preparacion_MXN_m2": 80.0,
+      "fuente": "Geometría hipotética para pruebas; patio, pasillo y obstáculo no han sido levantados en campo.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "Z-PASO-OCIMB000053",
+      "sitio_id": "SITIO-OAX-BARBASCO",
+      "poligono_local": [
+        [
+          -4.5,
+          2.7
+        ],
+        [
+          4.5,
+          2.7
+        ],
+        [
+          4.5,
+          3.5
+        ],
+        [
+          -4.5,
+          3.5
+        ]
+      ],
+      "clase": "prohibida",
+      "tarifa_preparacion_MXN_m2": null,
+      "fuente": "Franja de acceso hipotética para probar una restricción de circulación; no levantada en sitio.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "obstaculo": [
+    {
+      "id": "OBS-ARBOL-BARBASCO",
+      "sitio_id": "SITIO-OAX-BARBASCO",
+      "poligono_local": [
+        [
+          -4.6,
+          -0.7
+        ],
+        [
+          -1.6,
+          -0.7
+        ],
+        [
+          -1.6,
+          2.3
+        ],
+        [
+          -4.6,
+          2.3
+        ]
+      ],
+      "altura_m": 8.0,
+      "tipo": "árbol de copa amplia",
+      "protegido": true,
+      "clase": "prohibida",
+      "fuente": "Obstáculo hipotético (árbol de copa amplia) para pruebas de sombreado y ocupación; dimensiones 3.0 × 3.0 m, altura 8.0 m; no verificado en campo.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "perfil_demanda": {
+    "id": "DEM-OCIMB000053",
+    "sitio_id": "SITIO-OAX-BARBASCO",
+    "D_dia_kWh_dia": 15.5,
+    "fuente": "Estimación teórica para prueba, no consumo medido: cadena fría para vacunas 2.4 + iluminación 1.2 + ventilación 3.8 + equipo médico 2.7 + comunicaciones 0.8 + bombeo de agua 2.2 + otros y reserva 2.4 = 15.5 kWh/día. Ajustar con recibos, inventario de carga o medición del establecimiento.",
+    "fecha": "2026-12-02"
+  },
+  "regla_costo": [
+    {
+      "id": "RC-SOPORTE",
+      "concepto": "soporte",
+      "tarifa_MXN": 750.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-MONTAJE",
+      "concepto": "montaje",
+      "tarifa_MXN": 500.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-PREP",
+      "concepto": "preparacion_terreno",
+      "tarifa_MXN": 80.0,
+      "unidad": "por m2",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-FIJO",
+      "concepto": "costo_fijo",
+      "tarifa_MXN": 1200.0,
+      "unidad": "por proyecto",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "colocacion_candidata": [],
+  "serie_meteorologica": null,
+  "nota": "Ubicación real registrada en CLUES: Centro de Salud Rural Barbasco, Acatlán de Pérez Figueroa, Oaxaca (Oaxaca; Acatlán de Pérez Figueroa; Barbasco), OCIMB000053, coordenadas 18.5844, -96.5592; estrato rural y estatus en operación en el corte 2026-10. Fuente oficial: https://gobi.salud.gob.mx/Bases_Clues.html (archivo https://gobi.salud.gob.mx/historico_clues/ESTABLECIMIENTO_SALUD_202610.xlsx?v=1.1). Escenario cálido-húmedo; ventilación, bombeo y el árbol son supuestos para el caso, no un inventario confirmado del centro. La demanda, el patio, el pasillo y el obstáculo son supuestos teóricos de prueba; no representan mediciones ni levantamientos de esa unidad. La serie NASA POWER 2025 corresponde a radiación y temperatura en las coordenadas del registro, no al consumo eléctrico de la clínica."
+}

@@ -1,0 +1,159 @@
+{
+  "escenario": {
+    "id": "prueba-rural-yucatan-ticimul",
+    "nombre": "Yucatán cálido-húmedo · carga térmica alta",
+    "sitio_id": "SITIO-YUC-TICIMUL",
+    "anio": 2025,
+    "N_max": null,
+    "celda_m": 0.5,
+    "eta_fija": 0.85,
+    "separacion_filas_m": 0.5,
+    "pasillo_m": 0.8,
+    "moneda": "MXN",
+    "fecha_base": "2026-12-02"
+  },
+  "sitio": {
+    "id": "SITIO-YUC-TICIMUL",
+    "nombre": "Centro de Salud Rural Ticimul, Chankom, Yucatán",
+    "latitud": 20.5969513,
+    "longitud": -88.5527646,
+    "lat0": 20.5969513,
+    "lon0": -88.5527646,
+    "zona_horaria": "America/Merida",
+    "albedo": 0.2,
+    "fuente": "CLUES de Salud, hoja CLUES, corte 2026-10; YNIMB000123; estrato rural, en operación. Coordenadas del registro. Catálogo: https://gobi.salud.gob.mx/Bases_Clues.html",
+    "fecha": "2026-10"
+  },
+  "zona_terreno": [
+    {
+      "id": "Z-PERM-YNIMB000123",
+      "sitio_id": "SITIO-YUC-TICIMUL",
+      "poligono_local": [
+        [
+          -4.5,
+          -3.5
+        ],
+        [
+          4.5,
+          -3.5
+        ],
+        [
+          4.5,
+          2.7
+        ],
+        [
+          -4.5,
+          2.7
+        ]
+      ],
+      "clase": "permitida",
+      "tarifa_preparacion_MXN_m2": 80.0,
+      "fuente": "Geometría hipotética para pruebas; patio, pasillo y obstáculo no han sido levantados en campo.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "Z-PASO-YNIMB000123",
+      "sitio_id": "SITIO-YUC-TICIMUL",
+      "poligono_local": [
+        [
+          -4.5,
+          2.7
+        ],
+        [
+          4.5,
+          2.7
+        ],
+        [
+          4.5,
+          3.5
+        ],
+        [
+          -4.5,
+          3.5
+        ]
+      ],
+      "clase": "prohibida",
+      "tarifa_preparacion_MXN_m2": null,
+      "fuente": "Franja de acceso hipotética para probar una restricción de circulación; no levantada en sitio.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "obstaculo": [
+    {
+      "id": "OBS-ARBOL-TICIMUL",
+      "sitio_id": "SITIO-YUC-TICIMUL",
+      "poligono_local": [
+        [
+          1.75,
+          0.25
+        ],
+        [
+          4.25,
+          0.25
+        ],
+        [
+          4.25,
+          2.75
+        ],
+        [
+          1.75,
+          2.75
+        ]
+      ],
+      "altura_m": 7.0,
+      "tipo": "árbol de ramón",
+      "protegido": true,
+      "clase": "prohibida",
+      "fuente": "Obstáculo hipotético (árbol de ramón) para pruebas de sombreado y ocupación; dimensiones 2.5 × 2.5 m, altura 7.0 m; no verificado en campo.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "perfil_demanda": {
+    "id": "DEM-YNIMB000123",
+    "sitio_id": "SITIO-YUC-TICIMUL",
+    "D_dia_kWh_dia": 17.5,
+    "fuente": "Estimación teórica para prueba, no consumo medido: cadena fría para vacunas 2.6 + iluminación 1.2 + ventilación y enfriamiento 5.0 + equipo médico 2.8 + comunicaciones 0.8 + bombeo de agua 2.4 + otros y reserva 2.7 = 17.5 kWh/día. Ajustar con recibos, inventario de carga o medición del establecimiento.",
+    "fecha": "2026-12-02"
+  },
+  "regla_costo": [
+    {
+      "id": "RC-SOPORTE",
+      "concepto": "soporte",
+      "tarifa_MXN": 750.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-MONTAJE",
+      "concepto": "montaje",
+      "tarifa_MXN": 500.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-PREP",
+      "concepto": "preparacion_terreno",
+      "tarifa_MXN": 80.0,
+      "unidad": "por m2",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-FIJO",
+      "concepto": "costo_fijo",
+      "tarifa_MXN": 1200.0,
+      "unidad": "por proyecto",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "colocacion_candidata": [],
+  "serie_meteorologica": null,
+  "nota": "Ubicación real registrada en CLUES: Centro de Salud Rural Ticimul, Chankom, Yucatán (Yucatán; Chankom; Ticimul), YNIMB000123, coordenadas 20.5969513, -88.5527646; estrato rural y estatus en operación en el corte 2026-10. Fuente oficial: https://gobi.salud.gob.mx/Bases_Clues.html (archivo https://gobi.salud.gob.mx/historico_clues/ESTABLECIMIENTO_SALUD_202610.xlsx?v=1.1). Escenario cálido-húmedo con demanda elevada de ventilación/enfriamiento y bombeo, planteada como estimación comparativa. La demanda, el patio, el pasillo y el obstáculo son supuestos teóricos de prueba; no representan mediciones ni levantamientos de esa unidad. La serie NASA POWER 2025 corresponde a radiación y temperatura en las coordenadas del registro, no al consumo eléctrico de la clínica."
+}

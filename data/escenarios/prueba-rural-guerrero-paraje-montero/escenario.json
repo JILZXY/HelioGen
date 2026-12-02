@@ -1,0 +1,159 @@
+{
+  "escenario": {
+    "id": "prueba-rural-guerrero-paraje-montero",
+    "nombre": "Montaña de Guerrero · área restringida",
+    "sitio_id": "SITIO-GRO-PARAJE-MONTERO",
+    "anio": 2025,
+    "N_max": null,
+    "celda_m": 0.5,
+    "eta_fija": 0.85,
+    "separacion_filas_m": 0.5,
+    "pasillo_m": 0.8,
+    "moneda": "MXN",
+    "fecha_base": "2026-12-02"
+  },
+  "sitio": {
+    "id": "SITIO-GRO-PARAJE-MONTERO",
+    "nombre": "Centro de Salud Rural R-01 Paraje Montero, Malinaltepec, Guerrero",
+    "latitud": 17.165859,
+    "longitud": -98.70022,
+    "lat0": 17.165859,
+    "lon0": -98.70022,
+    "zona_horaria": "America/Mexico_City",
+    "albedo": 0.2,
+    "fuente": "CLUES de Salud, hoja CLUES, corte 2026-10; GRIMB004673; estrato rural, en operación. Coordenadas del registro. Catálogo: https://gobi.salud.gob.mx/Bases_Clues.html",
+    "fecha": "2026-10"
+  },
+  "zona_terreno": [
+    {
+      "id": "Z-PERM-GRIMB004673",
+      "sitio_id": "SITIO-GRO-PARAJE-MONTERO",
+      "poligono_local": [
+        [
+          -4.0,
+          -3.0
+        ],
+        [
+          4.0,
+          -3.0
+        ],
+        [
+          4.0,
+          2.4
+        ],
+        [
+          -4.0,
+          2.4
+        ]
+      ],
+      "clase": "permitida",
+      "tarifa_preparacion_MXN_m2": 80.0,
+      "fuente": "Geometría hipotética para pruebas; patio, pasillo y obstáculo no han sido levantados en campo.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "Z-PASO-GRIMB004673",
+      "sitio_id": "SITIO-GRO-PARAJE-MONTERO",
+      "poligono_local": [
+        [
+          -4.0,
+          2.4
+        ],
+        [
+          4.0,
+          2.4
+        ],
+        [
+          4.0,
+          3.0
+        ],
+        [
+          -4.0,
+          3.0
+        ]
+      ],
+      "clase": "prohibida",
+      "tarifa_preparacion_MXN_m2": null,
+      "fuente": "Franja de acceso hipotética para probar una restricción de circulación; no levantada en sitio.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "obstaculo": [
+    {
+      "id": "OBS-BODEGA-PARAJE",
+      "sitio_id": "SITIO-GRO-PARAJE-MONTERO",
+      "poligono_local": [
+        [
+          1.0499999999999998,
+          0.6000000000000001
+        ],
+        [
+          3.55,
+          0.6000000000000001
+        ],
+        [
+          3.55,
+          2.6
+        ],
+        [
+          1.0499999999999998,
+          2.6
+        ]
+      ],
+      "altura_m": 4.0,
+      "tipo": "bodega",
+      "protegido": true,
+      "clase": "prohibida",
+      "fuente": "Obstáculo hipotético (bodega) para pruebas de sombreado y ocupación; dimensiones 2.5 × 2.0 m, altura 4.0 m; no verificado en campo.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "perfil_demanda": {
+    "id": "DEM-GRIMB004673",
+    "sitio_id": "SITIO-GRO-PARAJE-MONTERO",
+    "D_dia_kWh_dia": 13.0,
+    "fuente": "Estimación teórica para prueba, no consumo medido: cadena fría para vacunas 2.2 + iluminación 1.2 + ventilación 2.0 + equipo médico 2.8 + comunicaciones 0.9 + bombeo de agua 1.6 + otros y reserva 2.3 = 13.0 kWh/día. Ajustar con recibos, inventario de carga o medición del establecimiento.",
+    "fecha": "2026-12-02"
+  },
+  "regla_costo": [
+    {
+      "id": "RC-SOPORTE",
+      "concepto": "soporte",
+      "tarifa_MXN": 750.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-MONTAJE",
+      "concepto": "montaje",
+      "tarifa_MXN": 500.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-PREP",
+      "concepto": "preparacion_terreno",
+      "tarifa_MXN": 80.0,
+      "unidad": "por m2",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-FIJO",
+      "concepto": "costo_fijo",
+      "tarifa_MXN": 1200.0,
+      "unidad": "por proyecto",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "colocacion_candidata": [],
+  "serie_meteorologica": null,
+  "nota": "Ubicación real registrada en CLUES: Centro de Salud Rural R-01 Paraje Montero, Malinaltepec, Guerrero (Guerrero; Malinaltepec; Paraje Montero), GRIMB004673, coordenadas 17.165859, -98.70022; estrato rural y estatus en operación en el corte 2026-10. Fuente oficial: https://gobi.salud.gob.mx/Bases_Clues.html (archivo https://gobi.salud.gob.mx/historico_clues/ESTABLECIMIENTO_SALUD_202610.xlsx?v=1.1). Escenario montañoso con superficie útil reducida para medir el efecto de las restricciones en la factibilidad. La demanda, el patio, el pasillo y el obstáculo son supuestos teóricos de prueba; no representan mediciones ni levantamientos de esa unidad. La serie NASA POWER 2025 corresponde a radiación y temperatura en las coordenadas del registro, no al consumo eléctrico de la clínica."
+}

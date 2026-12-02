@@ -1,0 +1,159 @@
+{
+  "escenario": {
+    "id": "prueba-rural-chihuahua-basihuare",
+    "nombre": "Sierra Tarahumara · demanda esencial",
+    "sitio_id": "SITIO-CHIH-BASIHUARE",
+    "anio": 2025,
+    "N_max": null,
+    "celda_m": 0.5,
+    "eta_fija": 0.85,
+    "separacion_filas_m": 0.5,
+    "pasillo_m": 0.8,
+    "moneda": "MXN",
+    "fecha_base": "2026-12-02"
+  },
+  "sitio": {
+    "id": "SITIO-CHIH-BASIHUARE",
+    "nombre": "Unidad Médica Rural Basihuare, Guachochi, Chihuahua",
+    "latitud": 27.4680556,
+    "longitud": -107.4888889,
+    "lat0": 27.4680556,
+    "lon0": -107.4888889,
+    "zona_horaria": "America/Chihuahua",
+    "albedo": 0.2,
+    "fuente": "CLUES de Salud, hoja CLUES, corte 2026-10; CHIMS001215; estrato rural, en operación. Coordenadas del registro. Catálogo: https://gobi.salud.gob.mx/Bases_Clues.html",
+    "fecha": "2026-10"
+  },
+  "zona_terreno": [
+    {
+      "id": "Z-PERM-CHIMS001215",
+      "sitio_id": "SITIO-CHIH-BASIHUARE",
+      "poligono_local": [
+        [
+          -5.0,
+          -4.0
+        ],
+        [
+          5.0,
+          -4.0
+        ],
+        [
+          5.0,
+          3.2
+        ],
+        [
+          -5.0,
+          3.2
+        ]
+      ],
+      "clase": "permitida",
+      "tarifa_preparacion_MXN_m2": 80.0,
+      "fuente": "Geometría hipotética para pruebas; patio, pasillo y obstáculo no han sido levantados en campo.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "Z-PASO-CHIMS001215",
+      "sitio_id": "SITIO-CHIH-BASIHUARE",
+      "poligono_local": [
+        [
+          -5.0,
+          3.2
+        ],
+        [
+          5.0,
+          3.2
+        ],
+        [
+          5.0,
+          4.0
+        ],
+        [
+          -5.0,
+          4.0
+        ]
+      ],
+      "clase": "prohibida",
+      "tarifa_preparacion_MXN_m2": null,
+      "fuente": "Franja de acceso hipotética para probar una restricción de circulación; no levantada en sitio.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "obstaculo": [
+    {
+      "id": "OBS-ARBOL-BASIHUARE",
+      "sitio_id": "SITIO-CHIH-BASIHUARE",
+      "poligono_local": [
+        [
+          -4.05,
+          -2.95
+        ],
+        [
+          -1.5499999999999998,
+          -2.95
+        ],
+        [
+          -1.5499999999999998,
+          -0.44999999999999996
+        ],
+        [
+          -4.05,
+          -0.44999999999999996
+        ]
+      ],
+      "altura_m": 7.0,
+      "tipo": "árbol",
+      "protegido": true,
+      "clase": "prohibida",
+      "fuente": "Obstáculo hipotético (árbol) para pruebas de sombreado y ocupación; dimensiones 2.5 × 2.5 m, altura 7.0 m; no verificado en campo.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "perfil_demanda": {
+    "id": "DEM-CHIMS001215",
+    "sitio_id": "SITIO-CHIH-BASIHUARE",
+    "D_dia_kWh_dia": 9.5,
+    "fuente": "Estimación teórica para prueba, no consumo medido: cadena fría para vacunas 1.8 + iluminación 1.1 + ventilación 1.0 + equipo médico 2.0 + comunicaciones 0.6 + bombeo de agua 1.5 + otros y reserva 1.5 = 9.5 kWh/día. Ajustar con recibos, inventario de carga o medición del establecimiento.",
+    "fecha": "2026-12-02"
+  },
+  "regla_costo": [
+    {
+      "id": "RC-SOPORTE",
+      "concepto": "soporte",
+      "tarifa_MXN": 750.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-MONTAJE",
+      "concepto": "montaje",
+      "tarifa_MXN": 500.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-PREP",
+      "concepto": "preparacion_terreno",
+      "tarifa_MXN": 80.0,
+      "unidad": "por m2",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-FIJO",
+      "concepto": "costo_fijo",
+      "tarifa_MXN": 1200.0,
+      "unidad": "por proyecto",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "colocacion_candidata": [],
+  "serie_meteorologica": null,
+  "nota": "Ubicación real registrada en CLUES: Unidad Médica Rural Basihuare, Guachochi, Chihuahua (Chihuahua; Guachochi; Basihuare), CHIMS001215, coordenadas 27.4680556, -107.4888889; estrato rural y estatus en operación en el corte 2026-10. Fuente oficial: https://gobi.salud.gob.mx/Bases_Clues.html (archivo https://gobi.salud.gob.mx/historico_clues/ESTABLECIMIENTO_SALUD_202610.xlsx?v=1.1). Escenario de sierra fría; la ventilación y los demás consumos son supuestos comparativos, no mediciones de la unidad. La demanda, el patio, el pasillo y el obstáculo son supuestos teóricos de prueba; no representan mediciones ni levantamientos de esa unidad. La serie NASA POWER 2025 corresponde a radiación y temperatura en las coordenadas del registro, no al consumo eléctrico de la clínica."
+}

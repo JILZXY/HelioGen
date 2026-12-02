@@ -1,0 +1,159 @@
+{
+  "escenario": {
+    "id": "prueba-rural-durango-candelaria-alto",
+    "nombre": "Sierra de Durango · cubierta media",
+    "sitio_id": "SITIO-DGO-CANDELARIA-ALTO",
+    "anio": 2025,
+    "N_max": null,
+    "celda_m": 0.5,
+    "eta_fija": 0.85,
+    "separacion_filas_m": 0.5,
+    "pasillo_m": 0.8,
+    "moneda": "MXN",
+    "fecha_base": "2026-12-02"
+  },
+  "sitio": {
+    "id": "SITIO-DGO-CANDELARIA-ALTO",
+    "nombre": "Unidad Médica Rural Candelaria del Alto, Mezquital, Durango",
+    "latitud": 23.077932,
+    "longitud": -104.545542,
+    "lat0": 23.077932,
+    "lon0": -104.545542,
+    "zona_horaria": "America/Mexico_City",
+    "albedo": 0.2,
+    "fuente": "CLUES de Salud, hoja CLUES, corte 2026-10; DGIMS000964; estrato rural, en operación. Coordenadas del registro. Catálogo: https://gobi.salud.gob.mx/Bases_Clues.html",
+    "fecha": "2026-10"
+  },
+  "zona_terreno": [
+    {
+      "id": "Z-PERM-DGIMS000964",
+      "sitio_id": "SITIO-DGO-CANDELARIA-ALTO",
+      "poligono_local": [
+        [
+          -4.0,
+          -3.0
+        ],
+        [
+          4.0,
+          -3.0
+        ],
+        [
+          4.0,
+          2.4
+        ],
+        [
+          -4.0,
+          2.4
+        ]
+      ],
+      "clase": "permitida",
+      "tarifa_preparacion_MXN_m2": 80.0,
+      "fuente": "Geometría hipotética para pruebas; patio, pasillo y obstáculo no han sido levantados en campo.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "Z-PASO-DGIMS000964",
+      "sitio_id": "SITIO-DGO-CANDELARIA-ALTO",
+      "poligono_local": [
+        [
+          -4.0,
+          2.4
+        ],
+        [
+          4.0,
+          2.4
+        ],
+        [
+          4.0,
+          3.0
+        ],
+        [
+          -4.0,
+          3.0
+        ]
+      ],
+      "clase": "prohibida",
+      "tarifa_preparacion_MXN_m2": null,
+      "fuente": "Franja de acceso hipotética para probar una restricción de circulación; no levantada en sitio.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "obstaculo": [
+    {
+      "id": "OBS-TANQUE-CANDELARIA",
+      "sitio_id": "SITIO-DGO-CANDELARIA-ALTO",
+      "poligono_local": [
+        [
+          0.55,
+          -1.55
+        ],
+        [
+          3.05,
+          -1.55
+        ],
+        [
+          3.05,
+          -0.050000000000000044
+        ],
+        [
+          0.55,
+          -0.050000000000000044
+        ]
+      ],
+      "altura_m": 3.5,
+      "tipo": "tanque de agua",
+      "protegido": true,
+      "clase": "prohibida",
+      "fuente": "Obstáculo hipotético (tanque de agua) para pruebas de sombreado y ocupación; dimensiones 2.5 × 1.5 m, altura 3.5 m; no verificado en campo.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "perfil_demanda": {
+    "id": "DEM-DGIMS000964",
+    "sitio_id": "SITIO-DGO-CANDELARIA-ALTO",
+    "D_dia_kWh_dia": 11.0,
+    "fuente": "Estimación teórica para prueba, no consumo medido: cadena fría para vacunas 2.0 + iluminación 1.2 + ventilación y confort térmico 1.0 + equipo médico 2.4 + comunicaciones 0.7 + bombeo de agua 1.8 + otros y reserva 1.9 = 11.0 kWh/día. Ajustar con recibos, inventario de carga o medición del establecimiento.",
+    "fecha": "2026-12-02"
+  },
+  "regla_costo": [
+    {
+      "id": "RC-SOPORTE",
+      "concepto": "soporte",
+      "tarifa_MXN": 750.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-MONTAJE",
+      "concepto": "montaje",
+      "tarifa_MXN": 500.0,
+      "unidad": "por panel",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-PREP",
+      "concepto": "preparacion_terreno",
+      "tarifa_MXN": 80.0,
+      "unidad": "por m2",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    },
+    {
+      "id": "RC-FIJO",
+      "concepto": "costo_fijo",
+      "tarifa_MXN": 1200.0,
+      "unidad": "por proyecto",
+      "calidad": "estimado",
+      "fuente": "Regla base del proyecto para costo comparativo; no es cotización de la clínica.",
+      "fecha": "2026-12-02"
+    }
+  ],
+  "colocacion_candidata": [],
+  "serie_meteorologica": null,
+  "nota": "Ubicación real registrada en CLUES: Unidad Médica Rural Candelaria del Alto, Mezquital, Durango (Durango; Mezquital; Candelaria del Alto), DGIMS000964, coordenadas 23.077932, -104.545542; estrato rural y estatus en operación en el corte 2026-10. Fuente oficial: https://gobi.salud.gob.mx/Bases_Clues.html (archivo https://gobi.salud.gob.mx/historico_clues/ESTABLECIMIENTO_SALUD_202610.xlsx?v=1.1). Escenario de sierra con demanda intermedia y un depósito elevado modelado para evaluar interferencia espacial y sombras. La demanda, el patio, el pasillo y el obstáculo son supuestos teóricos de prueba; no representan mediciones ni levantamientos de esa unidad. La serie NASA POWER 2025 corresponde a radiación y temperatura en las coordenadas del registro, no al consumo eléctrico de la clínica."
+}
