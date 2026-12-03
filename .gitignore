@@ -11,3 +11,13 @@ data/escenarios/*/mapa_tiles/
 frontend/node_modules/
 frontend/dist/
 .tools/
+docs/2026_C3_FIA_AG/*.aux
+docs/2026_C3_FIA_AG/*.bbl
+docs/2026_C3_FIA_AG/*.blg
+docs/2026_C3_FIA_AG/*.log
+docs/2026_C3_FIA_AG/*.toc
+docs/2026_C3_FIA_AG/*.lof
+docs/2026_C3_FIA_AG/*.lot
+docs/2026_C3_FIA_AG/*.lol
+docs/2026_C3_FIA_AG/*.out
+docs/2026_C3_FIA_AG/*.xdv
