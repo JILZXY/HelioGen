@@ -1,0 +1,138 @@
+{
+  "nombre": "Guía complementaria de skills para redacción clara y natural en español",
+  "version": "1.0",
+  "idioma": "es-MX",
+  "proposito": "Reunir criterios editoriales útiles de repositorios públicos de skills de escritura para complementar, sin reemplazar, la plantilla LaTeX y las indicaciones académicas del proyecto HelioGen. El propósito es mejorar claridad, precisión, voz y naturalidad en documentos, incluidos reportes universitarios.",
+  "alcance_y_limites": {
+    "enfoque": "Calidad editorial, legibilidad, conservación de la voz del autor y fidelidad a la información disponible.",
+    "no_es": "No constituye un método para ocultar el uso de IA ni para optimizar textos frente a detectores de autoría.",
+    "evidencia": "La presencia de una skill en un repositorio público, su popularidad o sus pruebas internas no demuestra por sí sola eficacia general. Las evaluaciones citadas por algunos repos son pequeñas, autorrealizadas o no específicas para español académico.",
+    "integracion": "Aplicar estas pautas junto con las reglas de formato, estructura, citas, imágenes y entrega definidas en docs/2026_C3_FIA_AG/Reporte.tex y los archivos que incluye. La plantilla gobierna la presentación académica; el contenido de ejemplo ajeno a HelioGen debe sustituirse por contenido del proyecto. Si una instrucción docente o rúbrica difiere, prevalece esa indicación."
+  },
+  "criterios_editoriales_consolidados": {
+    "contexto_y_audiencia": [
+      "Antes de redactar, identificar propósito, audiencia, género, registro y variante regional solicitada.",
+      "Para este conjunto de documentos, usar español mexicano formal y técnico; conservar términos propios de la práctica y evitar mezclar vocabulario de distintas variantes sin motivo.",
+      "Ajustar el nivel de detalle al lector y a la evidencia disponible, no a una plantilla fija."
+    ],
+    "voz_y_naturalidad": [
+      "Si el usuario proporciona una muestra propia, usarla como referencia de ritmo, vocabulario, puntuación y transiciones, sin copiar errores ni datos personales irrelevantes.",
+      "Mantener una voz consistente con el género: formal y precisa en reportes, sin volverla rígida, publicitaria o conversacional en exceso.",
+      "Preferir verbos concretos y formulaciones directas; eliminar aperturas vacías, elogios automáticos, cierres de chatbot y frases que anuncian lo que el texto ya va a decir.",
+      "Variar la longitud y estructura de las oraciones cuando mejore la lectura; no forzar irregularidades ni añadir errores, muletillas o coloquialismos artificiales para aparentar una voz humana."
+    ],
+    "estructura_y_patron_embudo": {
+      "introduccion": "Cuando corresponda, avanzar del contexto general al tema concreto, propósito, alcance y conceptos necesarios. El embudo es una guía para la introducción, no una forma obligatoria para todas las secciones.",
+      "desarrollo": "En procedimientos, conservar el orden cronológico y enlazar cada acción con su resultado o evidencia. En explicaciones temáticas, organizar por dependencia lógica, no por una secuencia retórica prefabricada.",
+      "conclusion": "Cerrar con resultados, aprendizaje, dificultades sustentadas y límites de lo comprobado. Evitar conclusiones positivas genéricas que podrían aplicarse a cualquier trabajo."
+    },
+    "conectores_y_cohesion": [
+      "Usar conectores solo cuando hagan explícita una relación lógica o temporal que no esté clara por sí sola.",
+      "Variar conectores según la función: secuencia, causa, contraste, condición o consecuencia. No rotar sinónimos mecánicamente.",
+      "Revisar repeticiones cercanas de conectores como además, por otro lado, asimismo, sin embargo y en conclusión; eliminarlos si no añaden una relación real.",
+      "Mantener explícitas las relaciones necesarias para la comprensión, aunque ello implique repetir un término técnico."
+    ],
+    "precision_y_fidelidad": [
+      "Conservar nombres, cifras, fechas, citas, resultados, comandos, rutas y afirmaciones del material de origen; no inventar detalles para hacer el texto más vívido.",
+      "Distinguir entre instrucciones recibidas, acciones realizadas, resultados observados e inferencias.",
+      "Mantener el grado de certeza original. No convertir una posibilidad en un hecho ni fortalecer una conclusión sin evidencia.",
+      "Si falta un dato indispensable, dejar una marca editable o solicitarlo; no completarlo por plausibilidad.",
+      "Proteger citas textuales, referencias, código y términos técnicos de cambios estilísticos que alteren su contenido."
+    ],
+    "patrones_a_revisar_sin_prohibiciones_automaticas": [
+      "Relleno y preámbulos que retrasan la idea principal.",
+      "Importancia exagerada, lenguaje promocional, afirmaciones grandilocuentes y atribuciones vagas a expertos o tendencias.",
+      "Contrastes retóricos prefabricados, paralelismos repetidos, tríadas forzadas y frases finales que repiten el párrafo.",
+      "Calcos sintácticos o léxicos del inglés y sustitución innecesaria de palabras sencillas por sinónimos rebuscados.",
+      "Uso repetitivo de voz pasiva, gerundios de adorno, frases nominales vagas o estructuras idénticas al inicio de varios párrafos.",
+      "Restos de conversación con el asistente, títulos duplicados y referencias al proceso de edición que no pertenecen al documento."
+    ],
+    "ortografia_y_puntuacion": [
+      "Aplicar ortografía y puntuación propias del español conforme al registro y a las convenciones del documento.",
+      "Usar rayas, comillas, paréntesis, dos puntos y punto y coma cuando cumplan una función clara; evitar el uso repetitivo o impropio, no prohibirlos de manera absoluta.",
+      "Conservar los signos de apertura de interrogación y exclamación cuando correspondan en español.",
+      "No tratar caracteres tipográficos válidos como evidencia de mala redacción por sí mismos; corregir su uso según la norma y la guía de formato."
+    ],
+    "revision_final": [
+      "Comprobar que cada párrafo tenga una función clara y que no repita información ya expresada.",
+      "Comprobar que la voz, el registro, la variante regional y los términos técnicos sean consistentes.",
+      "Comparar la versión final con la fuente para detectar datos omitidos, añadidos o modificados.",
+      "Comprobar que los conectores aclaren relaciones y que la estructura responda al género del documento.",
+      "Mantener las reglas tipográficas, de citas, referencias, paginación e imágenes de la plantilla LaTeX del proyecto y de las indicaciones académicas aplicables."
+    ]
+  },
+  "repositorios_revisados": [
+    {
+      "nombre": "Humanizador",
+      "repositorio": "https://github.com/donutinit/humanizador",
+      "enfoque_aprovechable": [
+        "Adaptación de patrones de escritura al español.",
+        "Atención a calcos del inglés y sustitución repetitiva de sinónimos.",
+        "Conservación del significado y del registro.",
+        "Uso opcional de una muestra del usuario para mantener su voz.",
+        "Separación entre prosa editable y código, comandos, rutas o metadatos."
+      ],
+      "consideraciones": "El repositorio declara compatibilidad con Codex y licencia MIT. Su actividad y evidencia pública de evaluación son limitadas; tomar sus reglas como guía editorial, no como resultado probado."
+    },
+    {
+      "nombre": "Humanizer-es",
+      "repositorio": "https://github.com/mattc95/Humanizer-es",
+      "enfoque_aprovechable": [
+        "Revisión de relleno, exageración de importancia y lenguaje promocional.",
+        "Detección de patrones estructurales repetidos, conectores excesivos y cierres formularios.",
+        "Ajuste del tono al género y preservación del significado esencial."
+      ],
+      "consideraciones": "Es una taxonomía práctica de señales editoriales, no una evaluación independiente de mejora ni una lista universal de errores. Las palabras señaladas deben revisarse por contexto, no prohibirse automáticamente."
+    },
+    {
+      "nombre": "Better Writing",
+      "repositorio": "https://github.com/forjd/better-writing",
+      "enfoque_aprovechable": [
+        "Prioridad al contexto, la especificidad, la evidencia y la voz del autor.",
+        "Ajustes por género en vez de reglas rígidas para todos los textos.",
+        "Controles para preservar hechos y revisar afirmaciones añadidas.",
+        "Separación entre validación técnica del repositorio y evaluación de resultados generados por un modelo."
+      ],
+      "consideraciones": "Incluye pruebas y un sistema de evaluación descrito en el repositorio. La propia documentación aclara que varias comprobaciones automáticas no prueban por sí solas la calidad de una reescritura; la evaluación no equivale a validación independiente en español académico."
+    },
+    {
+      "nombre": "Plain Writing Skill",
+      "repositorio": "https://github.com/docwriter-org/plain-writing-skill",
+      "enfoque_aprovechable": [
+        "Expresar pronto la idea principal.",
+        "Usar lenguaje llano, estructura comprensible y términos técnicos explicados cuando el lector los necesite.",
+        "Eliminar contenido que no ayuda al lector a entender el tema o realizar una acción.",
+        "Revisar supuestos y contexto faltante para lectores ajenos al proyecto."
+      ],
+      "consideraciones": "Es una skill general de escritura clara. El repositorio ofrece evaluaciones opcionales, pero eso no constituye por sí solo una validación lingüística para español ni para reportes universitarios."
+    },
+    {
+      "nombre": "Work Humanizer",
+      "repositorio": "https://github.com/phuryn/work-humanizer",
+      "enfoque_aprovechable": [
+        "Partir de notas, razonamiento y ejemplos reales del autor, no solo de una reescritura superficial.",
+        "Preguntar por datos o experiencias que faltan en lugar de inventarlos.",
+        "Auditar afirmaciones y mantener su nivel de certeza.",
+        "Evitar slang añadido, errores deliberados y anécdotas fabricadas."
+      ],
+      "consideraciones": "El repositorio publica datos y método propios, pero reconoce muestras pequeñas, jueces automatizados, desacuerdo sobre qué significa sonar humano y ausencia de validación en varios géneros. Está enfocado principalmente en escritura laboral en inglés."
+    },
+    {
+      "nombre": "humanizer-mit",
+      "repositorio": "https://github.com/willbytee-sudo/humanizer-mit",
+      "enfoque_aprovechable": [
+        "Respetar la variante regional y evitar mezclar vocabulario de distintas regiones.",
+        "Revisar muletillas, conectores de relleno, calcos, repetición estructural y puntuación por imitación del inglés.",
+        "Conservar significado, número de párrafos y registro al editar."
+      ],
+      "consideraciones": "Se incorporan únicamente observaciones de calidad lingüística. Se excluyen sus instrucciones orientadas a modificar señales estadísticas o a obtener resultados ante detectores. El repositorio declara licencia MIT, pero no presenta una validación independiente de sus resultados."
+    }
+  ],
+  "reglas_de_aplicacion": [
+    "Usar esta guía como capa editorial adicional. La estructura y presentación académica se rigen por docs/2026_C3_FIA_AG/Reporte.tex y sus archivos incluidos; conservar esa estructura y reemplazar el contenido de muestra que no corresponda a HelioGen.",
+    "No activar todas las revisiones en cada texto: seleccionar las que correspondan al género, la audiencia y las instrucciones del docente.",
+    "No reescribir datos, citas, resultados ni evidencia para producir una impresión estilística determinada.",
+    "Cuando el texto describa una práctica, priorizar fidelidad a las acciones y capturas reales sobre adornos narrativos.",
+    "Antes de entregar, revisar el resultado con el autor para confirmar que refleja lo que hizo, observó y aprendió."
+  ]
+}
